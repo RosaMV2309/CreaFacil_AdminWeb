@@ -34,7 +34,12 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
   final _formulario = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _focoEmail = FocusNode();
+  final _focoPassword = FocusNode();
 
+  /// Sin errores mientras se escribe por primera vez; tras el primer intento
+  /// de envío fallido, los errores se actualizan al escribir.
+  AutovalidateMode _autovalidar = AutovalidateMode.disabled;
   bool _enviando = false;
   String? _aviso;
   MensajeErrorApi? _error;
@@ -50,6 +55,8 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _focoEmail.dispose();
+    _focoPassword.dispose();
     super.dispose();
   }
 
@@ -81,6 +88,13 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
       _erroresCampo = const {};
     });
     if (!(_formulario.currentState?.validate() ?? false)) {
+      // No se hace ninguna petición: se lleva el foco al primer error.
+      setState(() => _autovalidar = AutovalidateMode.onUserInteraction);
+      if (ValidacionesAcceso.email(_email.text) != null) {
+        _focoEmail.requestFocus();
+      } else {
+        _focoPassword.requestFocus();
+      }
       return;
     }
     setState(() => _enviando = true);
@@ -122,6 +136,7 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
     return AutofillGroup(
       child: Form(
         key: _formulario,
+        autovalidateMode: _autovalidar,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,6 +164,7 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
               label: 'Correo electrónico',
               hint: 'nombre@correo.com',
               controller: _email,
+              focusNode: _focoEmail,
               prefixIcon: Icons.mail_outline_rounded,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
@@ -165,6 +181,7 @@ class _FormularioAccesoState extends ConsumerState<FormularioAcceso> {
               key: FormularioAcceso.clavePassword,
               label: 'Contraseña',
               controller: _password,
+              focusNode: _focoPassword,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.password],
               enabled: !_enviando,

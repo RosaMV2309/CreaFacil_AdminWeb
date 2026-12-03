@@ -2,10 +2,18 @@ import 'dart:convert';
 
 /// Validaciones de los formularios de acceso [RNF-05].
 ///
-/// Son las mismas reglas que aplica el servidor (`auth.schemas.ts`), con sus
-/// mismos mensajes. El servidor vuelve a validarlo todo (RNF-04): esto solo
-/// evita viajes inútiles y da respuesta inmediata a la usuaria.
+/// Son las mismas reglas que aplica el servidor (`auth.schemas.ts`). El
+/// servidor vuelve a validarlo todo (RNF-04): esto solo evita viajes inútiles
+/// y da respuesta inmediata a la usuaria. Todo campo obligatorio vacío (o con
+/// solo espacios) muestra [campoObligatorio] antes de enviar nada.
 abstract final class ValidacionesAcceso {
+  /// Único texto para cualquier campo obligatorio vacío (pedido del profesor).
+  static const campoObligatorio = 'Este campo es obligatorio';
+
+  /// Correo con formato inválido.
+  static const emailInvalido =
+      'Ingresa un correo válido (ejemplo: nombre@correo.com)';
+
   static const nombreMinimo = 2;
   static const nombreMaximo = 120;
   static const emailMaximo = 254;
@@ -25,7 +33,7 @@ abstract final class ValidacionesAcceso {
   static String? nombre(String? valor) {
     final texto = valor?.trim() ?? '';
     if (texto.isEmpty) {
-      return 'El nombre es obligatorio';
+      return campoObligatorio;
     }
     if (texto.length < nombreMinimo) {
       return 'El nombre debe tener al menos $nombreMinimo caracteres';
@@ -39,13 +47,13 @@ abstract final class ValidacionesAcceso {
   static String? email(String? valor) {
     final texto = valor?.trim() ?? '';
     if (texto.isEmpty) {
-      return 'El correo electrónico es obligatorio';
+      return campoObligatorio;
     }
     if (texto.length > emailMaximo) {
       return 'El correo electrónico no puede superar $emailMaximo caracteres';
     }
     if (!_patronEmail.hasMatch(texto)) {
-      return 'El correo electrónico no es válido';
+      return emailInvalido;
     }
     return null;
   }
@@ -54,8 +62,8 @@ abstract final class ValidacionesAcceso {
   /// (bcrypt solo usa los primeros 72 bytes).
   static String? passwordNueva(String? valor) {
     final texto = valor ?? '';
-    if (texto.isEmpty) {
-      return 'La contraseña es obligatoria';
+    if (texto.trim().isEmpty) {
+      return campoObligatorio;
     }
     if (texto.length < passwordMinimo) {
       return 'La contraseña debe tener al menos $passwordMinimo caracteres';
@@ -70,14 +78,15 @@ abstract final class ValidacionesAcceso {
     return null;
   }
 
-  /// Contraseña del inicio de sesión: solo se exige que no esté vacía.
+  /// Contraseña del inicio de sesión: solo se exige que no esté vacía (una
+  /// con solo espacios cuenta como vacía).
   static String? passwordAcceso(String? valor) =>
-      (valor ?? '').isEmpty ? 'La contraseña es obligatoria' : null;
+      (valor ?? '').trim().isEmpty ? campoObligatorio : null;
 
   /// La confirmación debe coincidir con la contraseña. No se envía a la API.
   static String? confirmacion(String? valor, String password) {
-    if ((valor ?? '').isEmpty) {
-      return 'Confirma la contraseña';
+    if ((valor ?? '').trim().isEmpty) {
+      return campoObligatorio;
     }
     if (valor != password) {
       return 'Las contraseñas no coinciden';
