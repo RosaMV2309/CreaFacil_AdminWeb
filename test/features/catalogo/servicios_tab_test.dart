@@ -403,12 +403,14 @@ void main() {
       selector.elegir('documento.pdf');
       await _pulsar(tester, subir);
       expect(find.text('Elige una imagen JPG, PNG o WebP.'), findsOneWidget);
-      selector.elegir('grande.jpg', tamano: 6 * 1024 * 1024);
+      // Texto de ayuda visible: límite, ajuste automático y sin ubicación.
+      expect(find.textContaining('hasta 10 MB'), findsOneWidget);
+      expect(find.textContaining('Se ajustará sola'), findsOneWidget);
+      expect(find.textContaining('datos de ubicación'), findsOneWidget);
+      // 10,1 MB: se rechaza antes de llamar al repositorio.
+      selector.elegir('grande.jpg', tamano: (10.1 * 1024 * 1024).round());
       await _pulsar(tester, subir);
-      expect(
-        find.text('La foto pesa 6.0 MB y el máximo es 5 MB.'),
-        findsOneWidget,
-      );
+      expect(find.text('La foto supera el máximo de 10 MB.'), findsOneWidget);
       selector.elegir('vacia.png', tamano: null, bytes: 0);
       await _pulsar(tester, subir);
       expect(find.text('El archivo está vacío.'), findsOneWidget);
@@ -434,10 +436,24 @@ void main() {
       repo.errorFoto = errorCatalogo(
         413,
         'ARCHIVO_DEMASIADO_GRANDE',
-        'La foto supera el máximo de 5 MB.',
+        'La foto supera el máximo de 10 MB.',
       );
       await _pulsar(tester, subir);
       expect(find.text('Archivo demasiado grande'), findsOneWidget);
+      expect(find.text(ValidacionesServicio.mensajeFotoGrande), findsOneWidget);
+      // 9,9 MB: pasa la validación previa y se envía al servidor.
+      repo.errorFoto = errorCatalogo(400, 'VALIDACION', 'Datos no válidos.', [
+        {
+          'campo': 'foto',
+          'ubicacion': 'body',
+          'mensaje': 'La imagen supera los 50 megapíxeles.',
+        },
+      ]);
+      selector.elegir('casi.jpg', tamano: (9.9 * 1024 * 1024).round());
+      await _pulsar(tester, subir);
+      expect(repo.llamadas.last, 'subir:s1:casi.jpg:image/jpeg');
+      expect(find.text('La imagen supera los 50 megapíxeles.'), findsOneWidget);
+      selector.elegir('no-es-imagen.png');
       repo.errorFoto = errorCatalogo(
         409,
         'CONFLICTO',
