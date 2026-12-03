@@ -6,6 +6,7 @@ import 'package:creafacil_admin/core/router/rutas.dart';
 import 'package:creafacil_admin/core/widgets/cf_logo.dart';
 import 'package:creafacil_admin/features/autenticacion/domain/sesion.dart';
 import 'package:creafacil_admin/features/autenticacion/domain/usuario.dart';
+import 'package:creafacil_admin/features/autenticacion/domain/validaciones_acceso.dart';
 import 'package:creafacil_admin/features/autenticacion/presentation/acceso_page.dart';
 import 'package:creafacil_admin/features/autenticacion/presentation/sesion_controller.dart';
 import 'package:creafacil_admin/features/autenticacion/presentation/widgets/formulario_acceso.dart';
@@ -46,6 +47,34 @@ void main() {
 
   Future<void> escribir(WidgetTester tester, Key clave, String texto) =>
       tester.enterText(find.byKey(clave), texto);
+
+  const obligatorio = ValidacionesAcceso.campoObligatorio;
+  const correoInvalido = ValidacionesAcceso.emailInvalido;
+
+  /// Error que muestra el campo debajo (lo anuncia el lector de pantalla).
+  String? errorDe(Key clave) {
+    final decorador =
+        find
+                .descendant(
+                  of: find.byKey(clave),
+                  matching: find.byType(InputDecorator),
+                )
+                .evaluate()
+                .first
+                .widget
+            as InputDecorator;
+    return decorador.decoration.errorText;
+  }
+
+  bool tieneFoco(WidgetTester tester, Key clave) => tester
+      .widget<EditableText>(
+        find.descendant(
+          of: find.byKey(clave),
+          matching: find.byType(EditableText),
+        ),
+      )
+      .focusNode
+      .hasFocus;
 
   Future<void> entrar(WidgetTester tester) async {
     await escribir(tester, FormularioAcceso.claveEmail, 'admin@creafacil.test');
@@ -116,13 +145,88 @@ void main() {
       expect(ruta(tester), Rutas.acceso);
     });
 
-    testWidgets('valida en el cliente sin llamar a la API', (tester) async {
-      await montar(tester);
+    Future<void> enviar(WidgetTester tester) async {
       await tester.tap(find.byKey(FormularioAcceso.claveEnviar));
       await tester.pump();
-      expect(find.text('El correo electrónico es obligatorio'), findsOneWidget);
-      expect(find.text('La contraseña es obligatoria'), findsOneWidget);
+    }
+
+    testWidgets('campos vacíos: «Este campo es obligatorio» en cada uno, '
+        'foco en el correo y ninguna petición', (tester) async {
+      await montar(tester);
+      await enviar(tester);
+
+      expect(errorDe(FormularioAcceso.claveEmail), obligatorio);
+      expect(errorDe(FormularioAcceso.clavePassword), obligatorio);
+      // Texto exacto pedido por el profesor.
+      expect(find.text('Este campo es obligatorio'), findsNWidgets(2));
+      expect(tieneFoco(tester, FormularioAcceso.claveEmail), isTrue);
       expect(repositorio.llamadas, isEmpty);
+    });
+
+    testWidgets('solo espacios cuenta como vacío', (tester) async {
+      await montar(tester);
+      await escribir(tester, FormularioAcceso.claveEmail, '   ');
+      await escribir(tester, FormularioAcceso.clavePassword, '   ');
+      await enviar(tester);
+
+      expect(find.text(obligatorio), findsNWidgets(2));
+      expect(repositorio.llamadas, isEmpty);
+    });
+
+    for (final correo in ['ana@', 'ana.com']) {
+      testWidgets('correo «$correo»: mensaje de correo inválido sin petición', (
+        tester,
+      ) async {
+        await montar(tester);
+        await escribir(tester, FormularioAcceso.claveEmail, correo);
+        await escribir(tester, FormularioAcceso.clavePassword, 'secreta123');
+        await enviar(tester);
+
+        expect(errorDe(FormularioAcceso.claveEmail), correoInvalido);
+        expect(find.text(correoInvalido), findsOneWidget);
+        expect(tieneFoco(tester, FormularioAcceso.claveEmail), isTrue);
+        expect(repositorio.llamadas, isEmpty);
+      });
+    }
+
+    testWidgets('el foco va a la contraseña si es el primer error', (
+      tester,
+    ) async {
+      await montar(tester);
+      await escribir(tester, FormularioAcceso.claveEmail, 'admin@x.co');
+      await enviar(tester);
+
+      expect(errorDe(FormularioAcceso.claveEmail), isNull);
+      expect(errorDe(FormularioAcceso.clavePassword), obligatorio);
+      expect(tieneFoco(tester, FormularioAcceso.clavePassword), isTrue);
+      expect(repositorio.llamadas, isEmpty);
+    });
+
+    testWidgets('al corregir, el error desaparece y sí se hace la petición', (
+      tester,
+    ) async {
+      await montar(tester);
+      await escribir(tester, FormularioAcceso.claveEmail, 'ana@');
+      await enviar(tester);
+      expect(find.text(correoInvalido), findsOneWidget);
+      expect(find.text(obligatorio), findsOneWidget);
+
+      // Tras el primer intento, los errores se actualizan al escribir.
+      await escribir(
+        tester,
+        FormularioAcceso.claveEmail,
+        'admin@creafacil.test',
+      );
+      await tester.pump();
+      expect(find.text(correoInvalido), findsNothing);
+      await escribir(tester, FormularioAcceso.clavePassword, 'secreta123');
+      await tester.pump();
+      expect(find.text(obligatorio), findsNothing);
+
+      await tester.tap(find.byKey(FormularioAcceso.claveEnviar));
+      await tester.pumpAndSettle();
+      expect(repositorio.llamadas, ['login:admin@creafacil.test']);
+      expect(ruta(tester), Rutas.inicio);
     });
 
     for (final (estado, codigo, texto) in [

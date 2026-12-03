@@ -94,31 +94,33 @@ void main() {
 
   group('ValidacionesAcceso (mismas reglas que el servidor)', () {
     test('nombre de 2 a 120 caracteres', () {
-      expect(ValidacionesAcceso.nombre(''), 'El nombre es obligatorio');
-      expect(ValidacionesAcceso.nombre(null), 'El nombre es obligatorio');
+      expect(ValidacionesAcceso.nombre(''), 'Este campo es obligatorio');
+      expect(ValidacionesAcceso.nombre(null), 'Este campo es obligatorio');
+      expect(ValidacionesAcceso.nombre('   '), 'Este campo es obligatorio');
       expect(ValidacionesAcceso.nombre(' a '), contains('al menos 2'));
       expect(ValidacionesAcceso.nombre('a' * 121), contains('120'));
       expect(ValidacionesAcceso.nombre('Ana'), isNull);
     });
 
     test('correo', () {
-      expect(
-        ValidacionesAcceso.email(''),
-        'El correo electrónico es obligatorio',
-      );
-      expect(
-        ValidacionesAcceso.email('ana@'),
-        'El correo electrónico no es válido',
-      );
+      expect(ValidacionesAcceso.email(''), 'Este campo es obligatorio');
+      expect(ValidacionesAcceso.email('  '), 'Este campo es obligatorio');
+      for (final invalido in ['ana@', 'ana.com', 'ana@correo']) {
+        expect(
+          ValidacionesAcceso.email(invalido),
+          'Ingresa un correo válido (ejemplo: nombre@correo.com)',
+        );
+      }
       expect(ValidacionesAcceso.email('ana..x@correo.com'), isNotNull);
       expect(ValidacionesAcceso.email('${'a' * 250}@x.com'), contains('254'));
       expect(ValidacionesAcceso.email(' Ana.P+1@Correo.com '), isNull);
     });
 
     test('contraseña nueva de 8 a 72 caracteres y 72 bytes', () {
+      expect(ValidacionesAcceso.passwordNueva(''), 'Este campo es obligatorio');
       expect(
-        ValidacionesAcceso.passwordNueva(''),
-        'La contraseña es obligatoria',
+        ValidacionesAcceso.passwordNueva('         '),
+        'Este campo es obligatorio',
       );
       expect(
         ValidacionesAcceso.passwordNueva('1234567'),
@@ -130,11 +132,22 @@ void main() {
     });
 
     test('contraseña de acceso y confirmación', () {
-      expect(ValidacionesAcceso.passwordAcceso(''), isNotNull);
+      expect(
+        ValidacionesAcceso.passwordAcceso(''),
+        'Este campo es obligatorio',
+      );
+      expect(
+        ValidacionesAcceso.passwordAcceso('   '),
+        'Este campo es obligatorio',
+      );
       expect(ValidacionesAcceso.passwordAcceso('x'), isNull);
       expect(
         ValidacionesAcceso.confirmacion('', 'a'),
-        'Confirma la contraseña',
+        'Este campo es obligatorio',
+      );
+      expect(
+        ValidacionesAcceso.confirmacion('  ', 'a'),
+        'Este campo es obligatorio',
       );
       expect(
         ValidacionesAcceso.confirmacion('b', 'a'),
