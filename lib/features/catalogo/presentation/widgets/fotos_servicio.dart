@@ -86,7 +86,8 @@ class _FotosServicioState extends ConsumerState<FotosServicio> {
     }
   }
 
-  /// 400 con detalles (archivo que no es imagen), 413 (más de 5 MB), 409
+  /// 400 con detalles (archivo que no es imagen o de más de 50 megapíxeles),
+  /// 413 (más de [ValidacionesServicio.maxMbFoto] MB), 409
   /// (máximo de fotos) y el resto: siempre con el mensaje del servidor.
   AvisoCatalogo _avisoDeError(ApiException error, String titulo) {
     final detalles = [for (final d in error.detalles) d.mensaje];
@@ -269,7 +270,7 @@ class _FotosServicioState extends ConsumerState<FotosServicio> {
             titulo: 'Subir una foto',
             textoBoton: 'Subir foto',
             ayuda:
-                'JPG, PNG o WebP · máximo 5 MB · ${fotos.length} de '
+                '${ValidacionesServicio.ayudaFoto} · ${fotos.length} de '
                 '${ValidacionesServicio.maxFotos} fotos',
             motivoDeshabilitado: lleno ? FotosServicio.motivoLimite : null,
             progreso: _progreso,

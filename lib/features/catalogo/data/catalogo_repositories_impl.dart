@@ -126,7 +126,7 @@ class MaterialesRepositoryImpl implements MaterialesRepository {
 ///
 /// Errores (como [ApiException]): 400 VALIDACION por campo, 404 «El servicio
 /// no existe.», 409 nombre repetido en la categoría o máximo de 8 fotos y
-/// 413 foto de más de 5 MB. No hay DELETE de servicios: solo `activo: false`.
+/// 413 foto de más de 10 MB. No hay DELETE de servicios: solo `activo: false`.
 class ServiciosRepositoryImpl implements ServiciosRepository {
   ServiciosRepositoryImpl(this._api);
 

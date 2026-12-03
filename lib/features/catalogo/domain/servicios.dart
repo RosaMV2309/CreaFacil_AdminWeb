@@ -176,7 +176,19 @@ abstract final class ValidacionesServicio {
   static const dimensionesMax = 200;
   static const observacionesMax = 1000;
   static const maxFotos = 8;
-  static const maxBytesFoto = 5 * 1024 * 1024;
+
+  /// Máximo de MB por foto, igual que `FOTO_MAX_MB` del servidor (10 por
+  /// defecto). Se puede cambiar con `--dart-define=FOTO_MAX_MB=<n>`.
+  static const maxMbFoto = int.fromEnvironment('FOTO_MAX_MB', defaultValue: 10);
+  static const maxBytesFoto = maxMbFoto * 1024 * 1024;
+
+  /// Mismo texto que el 413 del servidor.
+  static const mensajeFotoGrande = 'La foto supera el máximo de $maxMbFoto MB.';
+
+  /// Ayuda visible junto al botón «Subir foto» [RF-04][RNF-05].
+  static const ayudaFoto =
+      'JPG, PNG o WebP · hasta $maxMbFoto MB. Se ajustará sola '
+      '(máx. 1280 px, unos 500 KB) y se quitarán los datos de ubicación.';
   static const extensiones = ['jpg', 'jpeg', 'png', 'webp'];
 
   static String? nombre(String? valor) {
@@ -229,8 +241,7 @@ abstract final class ValidacionesServicio {
       return 'El archivo está vacío.';
     }
     if (tamano > maxBytesFoto) {
-      final mb = (tamano / (1024 * 1024)).toStringAsFixed(1);
-      return 'La foto pesa $mb MB y el máximo es 5 MB.';
+      return mensajeFotoGrande;
     }
     return null;
   }
