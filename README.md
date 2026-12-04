@@ -219,10 +219,17 @@ catálogo» si su categoría está desactivada), precio referencial («Desde $ 1
 **Fotos** (diálogo «Fotos del servicio»):
 
 - **Subir** con el selector de archivos del navegador (`file_picker`). Antes de enviar se comprueban la
-  extensión (JPG, PNG o WebP) y el tamaño (≤ 5 MB); el servidor valida además el **contenido real**. Se
-  envía con Dio (`FormData`, campo `foto`, nombre del archivo y `contentType` según la extensión) y se
-  muestra una **barra de progreso**. Errores del servidor: 400 (no es una imagen válida), 413 (más de
-  5 MB) y 409 (máximo de 8 fotos), con su mensaje.
+  extensión (JPG, PNG o WebP) y el tamaño (**≤ 10 MB**; si se supera, se avisa sin enviar con el mismo texto
+  del servidor: «La foto supera el máximo de 10 MB.»). El límite está en una sola constante
+  (`ValidacionesServicio.maxMbFoto`) y se puede cambiar con `--dart-define=FOTO_MAX_MB=<n>` (10 por defecto,
+  igual que `FOTO_MAX_MB` del backend). El servidor valida además el **contenido real**. Se envía con Dio
+  (`FormData`, campo `foto`, nombre del archivo y `contentType` según la extensión) y se muestra una
+  **barra de progreso**. Errores del servidor: 400 (no es una imagen válida o supera 50 megapíxeles),
+  413 (más de 10 MB) y 409 (máximo de 8 fotos), con su mensaje en un `CfMessage`.
+- **Ajuste automático** (requiere el backend de la subfase 2.8b): junto al botón «Subir foto» se avisa de
+  que la foto se ajustará sola. El servidor la reduce a 1280 px por el lado más largo (unos 500 KB) y le
+  quita los metadatos EXIF y GPS; la url devuelta termina en `.jpg` (o `.webp` si tiene transparencia).
+  Las miniaturas usan `Image.network`, que no depende de la extensión.
 - **Cuadrícula** de miniaturas; la primera lleva la etiqueta **Portada** (es la que se ve en el catálogo).
 - **Ordenar** con los botones **Mover a la izquierda**, **Mover a la derecha** y **Usar como portada**. Se
   eligieron botones en lugar de arrastrar y soltar porque funcionan con teclado y lector de pantalla y

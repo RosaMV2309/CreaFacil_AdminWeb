@@ -208,7 +208,7 @@ void main() {
       (
         413,
         'ARCHIVO_DEMASIADO_GRANDE',
-        'La foto supera el máximo de 5 MB.',
+        'La foto supera el máximo de 10 MB.',
         <Map<String, String>>[],
       ),
       (
@@ -314,10 +314,11 @@ void main() {
         'El archivo está vacío.',
       );
       expect(
-        ValidacionesServicio.archivo('a.webp', 6 * 1024 * 1024),
-        'La foto pesa 6.0 MB y el máximo es 5 MB.',
+        ValidacionesServicio.archivo('a.webp', 10 * 1024 * 1024 + 1),
+        'La foto supera el máximo de 10 MB.',
       );
-      expect(ValidacionesServicio.archivo('a.JPEG', 5 * 1024 * 1024), isNull);
+      expect(ValidacionesServicio.archivo('a.JPEG', 10 * 1024 * 1024), isNull);
+      expect(ValidacionesServicio.maxMbFoto, 10);
       expect(ValidacionesServicio.tipoMime('a.jpg'), 'image/jpeg');
       expect(ValidacionesServicio.tipoMime('a.webp'), 'image/webp');
     });

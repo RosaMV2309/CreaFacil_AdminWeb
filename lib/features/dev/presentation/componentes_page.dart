@@ -386,7 +386,7 @@ class _ComponentesPageState extends State<ComponentesPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       CfFileUpload(
-                        ayuda: 'JPG, PNG o WebP · máximo 5 MB · 2 de 8 fotos',
+                        ayuda: 'JPG, PNG o WebP · hasta 10 MB · 2 de 8 fotos',
                         progreso: _cargando ? 0.45 : null,
                         onElegir: () => _avisar('Elegir imagen'),
                       ),
