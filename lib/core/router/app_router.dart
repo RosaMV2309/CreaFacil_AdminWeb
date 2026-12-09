@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/autenticacion/presentation/acceso_page.dart';
 import '../../features/autenticacion/presentation/autenticacion_providers.dart';
 import '../../features/catalogo/presentation/catalogo_page.dart';
+import '../../features/cotizaciones/presentation/cotizacion_detalle_page.dart';
 import '../../features/cotizaciones/presentation/cotizaciones_page.dart';
 import '../../features/dev/presentation/componentes_page.dart';
 import '../../features/inicio/presentation/inicio_page.dart';
@@ -85,6 +86,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               key: state.pageKey,
               child: const CotizacionesPage(),
             ),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: CotizacionDetallePage(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
           ),
           for (final seccion in SeccionesPanel.pendientes)
             GoRoute(
