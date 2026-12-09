@@ -5,6 +5,7 @@ import 'package:creafacil_admin/core/archivos/selector_archivos.dart';
 import 'package:creafacil_admin/core/network/red.dart';
 import 'package:creafacil_admin/features/catalogo/domain/entidades_catalogo.dart';
 import 'package:creafacil_admin/features/catalogo/domain/precio.dart';
+import 'package:creafacil_admin/features/catalogo/domain/receta.dart';
 import 'package:creafacil_admin/features/catalogo/domain/servicios.dart';
 import 'package:creafacil_admin/features/catalogo/presentation/catalogo_providers.dart';
 import 'package:creafacil_admin/features/catalogo/presentation/servicios_providers.dart';
@@ -244,6 +245,7 @@ List<Override> catalogoSimulado({
   MaterialesRepository? materiales,
   ServiciosRepository? servicios,
   SelectorArchivos? selector,
+  EstimadorRepository? estimador,
 }) => [
   categoriasRepositoryProvider.overrideWithValue(
     categorias ?? RepositorioCategoriasFalso(),
@@ -254,6 +256,7 @@ List<Override> catalogoSimulado({
   serviciosRepositoryProvider.overrideWithValue(
     servicios ?? RepositorioServiciosFalso(),
   ),
+  estimadorRepositoryProvider.overrideWithValue(estimador ?? EstimadorFalso()),
   selectorArchivosProvider.overrideWithValue(
     selector ?? SelectorArchivosFalso(),
   ),
@@ -281,6 +284,8 @@ ServicioDetalle servicioPrueba({
   String? observaciones,
   List<MaterialDeServicio> materiales = const [],
   List<FotoServicio> fotos = const [],
+  String? horas,
+  bool? cotizable,
 }) => ServicioDetalle(
   id: id,
   nombre: nombre,
@@ -296,6 +301,13 @@ ServicioDetalle servicioPrueba({
   observaciones: observaciones,
   materiales: materiales,
   fotos: fotos,
+  horasManoObraReferencia: horas == null ? null : Precio.intentar(horas),
+  // Misma regla que el servidor: horas > 0 y algún material activo con
+  // cantidad > 0 (se puede forzar con [cotizable]).
+  cotizable:
+      cotizable ??
+      (horas != null &&
+          materiales.any((m) => m.activo && m.cantidadReferencial != null)),
 );
 
 Map<String, Object?> jsonServicio({
@@ -377,7 +389,30 @@ class RepositorioServiciosFalso implements ServiciosRepository {
       descripcion: texto('descripcion', a.descripcion),
       dimensiones: texto('dimensionesOrientativas', a.dimensionesOrientativas),
       observaciones: texto('observaciones', a.observaciones),
-      materiales: cambios.containsKey('materialIds')
+      horas: cambios.containsKey('horasManoObraReferencia')
+          ? cambios['horasManoObraReferencia'] as String?
+          : a.horasManoObraReferencia?.textoApi,
+      materiales: cambios.containsKey('materiales')
+          ? [
+              for (final e in cambios['materiales']! as List<Object?>)
+                () {
+                  final m = e! as Map<String, Object?>;
+                  final previo = a.materiales.firstWhere(
+                    (x) => x.id == m['materialId'],
+                  );
+                  final cantidad = m['cantidadReferencial'] as String?;
+                  return MaterialDeServicio(
+                    id: previo.id,
+                    nombre: previo.nombre,
+                    unidad: previo.unidad,
+                    activo: previo.activo,
+                    cantidadReferencial: cantidad == null
+                        ? null
+                        : Precio.intentar(cantidad),
+                  );
+                }(),
+            ]
+          : cambios.containsKey('materialIds')
           ? [
               for (final id in cambios['materialIds']! as List<String>)
                 MaterialDeServicio(
@@ -523,5 +558,35 @@ class SelectorArchivosFalso implements SelectorArchivos {
   }) async {
     llamadas++;
     return siguiente;
+  }
+}
+
+/// Estimador simulado de `POST /cotizaciones/calcular`: responde con
+/// [valores] o lanza [error] (desde la llamada número [fallaEn]).
+class EstimadorFalso implements EstimadorRepository {
+  EstimadorFalso({
+    Map<Complejidad, String>? valores,
+    this.error,
+    this.fallaEn = 0,
+  }) : valores =
+           valores ??
+           const {
+             Complejidad.baja: '10.30',
+             Complejidad.media: '12.88',
+             Complejidad.alta: '15.45',
+           };
+
+  Map<Complejidad, String> valores;
+  ApiException? error;
+
+  /// Índice (0, 1 o 2) de la primera llamada que falla.
+  int fallaEn;
+  final llamadas = <String>[];
+
+  @override
+  Future<Precio> calcular(String servicioId, Complejidad complejidad) async {
+    llamadas.add('$servicioId:${complejidad.api}');
+    if (error != null && llamadas.length > fallaEn) throw error!;
+    return Precio.intentar(valores[complejidad]!)!;
   }
 }

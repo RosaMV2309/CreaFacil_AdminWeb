@@ -10,6 +10,7 @@ import '../../features/inicio/presentation/inicio_page.dart';
 import '../../features/panel/presentation/admin_shell.dart';
 import '../../features/panel/presentation/seccion_pendiente_page.dart';
 import '../../features/panel/presentation/secciones_panel.dart';
+import '../../features/precios/presentation/precios_page.dart';
 import 'guardia_sesion.dart';
 import 'rutas.dart';
 
@@ -68,6 +69,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => NoTransitionPage(
               key: state.pageKey,
               child: const CatalogoPage(),
+            ),
+          ),
+          GoRoute(
+            path: Rutas.precios,
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const PreciosPage(),
             ),
           ),
           for (final seccion in SeccionesPanel.pendientes)

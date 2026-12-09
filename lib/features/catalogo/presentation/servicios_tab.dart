@@ -10,6 +10,7 @@ import 'servicios_providers.dart';
 import 'widgets/comunes_catalogo.dart';
 import 'widgets/formulario_servicio.dart';
 import 'widgets/fotos_servicio.dart';
+import 'widgets/receta_servicio.dart';
 
 /// Gestión de servicios: tabla paginada con portada, categoría, precio
 /// referencial, fotos y estado; búsqueda, filtros, alta, edición, fotos y
@@ -28,6 +29,8 @@ class ServiciosTab extends ConsumerStatefulWidget {
   static ValueKey<String> claveFila(String id) => ValueKey('servicio-$id');
   static ValueKey<String> claveEditar(String id) =>
       ValueKey('servicio-editar-$id');
+  static ValueKey<String> claveReceta(String id) =>
+      ValueKey('servicio-receta-$id');
   static ValueKey<String> claveFotos(String id) =>
       ValueKey('servicio-fotos-$id');
   static ValueKey<String> claveEstado(String id) =>
@@ -94,6 +97,34 @@ class _ServiciosTabState extends ConsumerState<ServiciosTab> {
           'Se guardaron los cambios de «${guardado.nombre}».',
         ),
       );
+    }
+  }
+
+  /// Abre la receta con la ficha recién pedida al servidor [RF-08].
+  Future<void> _receta(ServicioResumen servicio) async {
+    if (_enCurso.contains(servicio.id)) {
+      return;
+    }
+    setState(() {
+      _enCurso.add(servicio.id);
+      _aviso = null;
+    });
+    ServicioDetalle? detalle;
+    AvisoCatalogo? aviso;
+    try {
+      detalle = await _controlador.obtener(servicio.id);
+    } on ApiException catch (error) {
+      aviso = AvisoCatalogo.desdeError(error);
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _enCurso.remove(servicio.id);
+      _aviso = aviso;
+    });
+    if (detalle != null) {
+      await RecetaServicio.abrir(context, servicio: detalle);
     }
   }
 
@@ -230,7 +261,7 @@ class _ServiciosTabState extends ConsumerState<ServiciosTab> {
               : 'Ningún servicio coincide',
           mensajeVacio: 'Crea uno con «Nuevo servicio» o cambia los filtros.',
           claveFila: (s) => ServiciosTab.claveFila(s.id),
-          anchoAcciones: 156,
+          anchoAcciones: 204,
           paginacion: pagina == null
               ? null
               : CfPaginacion(
@@ -302,6 +333,12 @@ class _ServiciosTabState extends ConsumerState<ServiciosTab> {
               icono: Icons.edit_outlined,
               cargando: _enCurso.contains(s.id),
               onPressed: () => _editar(s),
+            ),
+            CfAccionFila(
+              clave: ServiciosTab.claveReceta(s.id),
+              etiqueta: 'Receta',
+              icono: Icons.calculate_outlined,
+              onPressed: _enCurso.contains(s.id) ? null : () => _receta(s),
             ),
             CfAccionFila(
               clave: ServiciosTab.claveFotos(s.id),

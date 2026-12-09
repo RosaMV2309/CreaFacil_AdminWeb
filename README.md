@@ -253,6 +253,46 @@ de imágenes con insignia y acciones; imagen con marcador mientras carga o si fa
 `ApiClient.post` admite `alEnviar` (progreso del envío). **Pendientes de sincronizar con
 CreaFacil_Frontend en la subfase 2.5.**
 
+## Precios y recetas (Fase 3 · 3.3a — RF-08, RF-07, RF-22, RNF-05)
+
+El panel **no calcula precios**: guarda la configuración y las recetas y muestra lo que devuelve el servidor.
+
+### Sección «Precios» (menú lateral)
+
+- `GET /admin/configuracion-precios`: tarjeta con la **versión vigente** (mano de obra por hora y factores
+  de complejidad baja, media y alta, con «Vigente desde» y quién la creó) y **historial de versiones** en un
+  `CfDataTable` (desde, hasta, valores). Si no hay vigente (404), se avisa y se puede crear la primera.
+- Formulario con los valores vigentes y las mismas validaciones que el servidor: tarifa > 0 y ≤ 9999.99;
+  factores entre 0.50 y 5.00; orden baja ≤ media ≤ alta; punto decimal y 2 decimales como máximo.
+- Antes de enviar se pide confirmación: «Se creará una versión nueva. Las cotizaciones ya guardadas no
+  cambian.». `POST /admin/configuracion-precios`:
+  - **201** `{creada: true, vigente, historial}` → mensaje de éxito y se muestran la vigente y el historial nuevos.
+  - **200** `{creada: false, …}` → `CfMessage` informativo «No hay cambios: la configuración ya tenía esos
+    valores.» (no se crea ninguna versión).
+  - **400** → cada error en su campo (`costoManoObraHora`, `factores.BAJA|MEDIA|ALTA`) y el resto en un `CfMessage`.
+
+### Receta del servicio (Catálogo › Servicios › «Receta»)
+
+- `GET /admin/servicios/:id` trae `horasManoObraReferencia`, `materiales[].cantidadReferencial` y `cotizable`.
+- Se editan las **horas por unidad** y la **cantidad de referencia** de cada material habitual (con su unidad y
+  su precio unitario solo como referencia). Vacío = sin valor (el servicio no será cotizable).
+- Guardar envía **solo** `PATCH {horasManoObraReferencia, materiales: [{materialId, cantidadReferencial}]}` con
+  los **mismos** materiales (qué materiales tiene se sigue cambiando en «Editar»).
+- Al abrir un servicio cotizable y tras guardar, se piden **3** estimados al servidor
+  (`POST /cotizaciones/calcular` con `cantidad: 1` y complejidad BAJA, MEDIA y ALTA), de uno en uno y sin
+  repetirse solos («Volver a calcular» los pide de nuevo). Se muestran junto al precio «Desde» y la etiqueta
+  **Cotizable** o **Se cotiza por WhatsApp** (servicio no cotizable o 422). Un **429** (límite de cálculos por
+  minuto) detiene las llamadas y muestra un mensaje claro.
+- **Aviso solo informativo** (nunca bloquea el guardado) si el estimado en BAJA se aleja **más de un 25 %**
+  del «Desde», por arriba o por abajo. Sin «Desde» no hay aviso. La comparación es la función pura
+  `estimadoAlejadoDelDesde` (en centésimas, sin `double`).
+- Cambiar una receta real cambia los **estimados futuros**; las cotizaciones ya guardadas conservan su copia.
+
+Arquitectura: `features/precios/` (`domain/configuracion_precios.dart`, `data/…_repository_impl.dart`,
+`presentation/precios_providers.dart` y `precios_page.dart`) y, en el catálogo, `domain/receta.dart`
+(`DatosReceta`, `ValidacionesReceta`, `Complejidad`, `estimadoAlejadoDelDesde`, `EstimadorRepository`),
+`data/estimador_repository_impl.dart` y `presentation/widgets/receta_servicio.dart`.
+
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`

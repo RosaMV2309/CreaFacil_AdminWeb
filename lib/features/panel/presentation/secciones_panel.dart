@@ -64,8 +64,8 @@ abstract final class SeccionesPanel {
     iconoSeleccionado: Icons.sell_rounded,
     fase: 3,
     descripcion:
-        'Precios de materiales, mano de obra y factor de complejidad '
-        '(RF-08).',
+        'Mano de obra por hora y factores de complejidad, con historial de '
+        'versiones (RF-08).',
   );
 
   static const cotizaciones = SeccionPanel(
@@ -125,7 +125,7 @@ abstract final class SeccionesPanel {
   ];
 
   /// Secciones que todavía son marcadores de posición.
-  static const pendientes = [precios, cotizaciones, pedidos, agenda, reportes];
+  static const pendientes = [cotizaciones, pedidos, agenda, reportes];
 
   /// Índice de la sección que corresponde a [ubicacion] (Inicio si no hay).
   static int indiceDe(String ubicacion) {
