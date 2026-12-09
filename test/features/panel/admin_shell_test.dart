@@ -54,6 +54,10 @@ void main() {
         SeccionesPanel.pendientes,
         isNot(contains(SeccionesPanel.catalogo)),
       );
+      expect(
+        SeccionesPanel.pendientes,
+        isNot(contains(SeccionesPanel.precios)),
+      );
     });
 
     test('indiceDe marca la sección según la ruta', () {
@@ -157,6 +161,9 @@ void main() {
         expect(find.byType(AdminShell), findsOneWidget);
         if (seccion == SeccionesPanel.catalogo) {
           expect(find.text('Aún no hay categorías'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.precios) {
+          // Sección real desde la 3.3a: vigente simulada en memoria.
+          expect(find.text('Versión vigente'), findsOneWidget);
         } else if (seccion != SeccionesPanel.inicio) {
           expect(
             find.textContaining(seccion.textoDisponibilidad),
