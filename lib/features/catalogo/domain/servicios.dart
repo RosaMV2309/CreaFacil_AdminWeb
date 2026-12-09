@@ -25,12 +25,17 @@ class MaterialDeServicio {
     required this.nombre,
     required this.unidad,
     required this.activo,
+    this.cantidadReferencial,
   });
 
   final String id;
   final String nombre;
   final String unidad;
   final bool activo;
+
+  /// Cantidad de referencia por unidad del servicio (receta, RF-08), con 2
+  /// decimales exactos; `null` = sin cantidad.
+  final Precio? cantidadReferencial;
 }
 
 /// Foto de un servicio. La de orden 0 es la portada [RF-04].
@@ -62,12 +67,17 @@ class ServicioResumen {
     required this.actualizadoEn,
     this.precioBaseReferencial,
     this.portadaUrl,
+    this.cotizable = false,
   });
 
   final String id;
   final String nombre;
   final CategoriaDeServicio categoria;
   final bool activo;
+
+  /// Lo decide el servidor (RF-08): `true` si la receta tiene horas y algún
+  /// material activo con cantidad. Si es `false`, se cotiza por WhatsApp.
+  final bool cotizable;
 
   /// Precio «desde» opcional (RN-01: siempre referencial).
   final Precio? precioBaseReferencial;
@@ -89,13 +99,17 @@ class ServicioDetalle extends ServicioResumen {
     required super.actualizadoEn,
     super.precioBaseReferencial,
     super.portadaUrl,
+    super.cotizable,
     this.descripcion,
     this.dimensionesOrientativas,
     this.observaciones,
+    this.horasManoObraReferencia,
     this.materiales = const [],
     this.fotos = const [],
   });
 
+  /// Horas de mano de obra por unidad (receta, RF-08); `null` = sin horas.
+  final Precio? horasManoObraReferencia;
   final String? descripcion;
   final String? dimensionesOrientativas;
   final String? observaciones;

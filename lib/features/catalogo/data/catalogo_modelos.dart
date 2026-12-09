@@ -80,8 +80,13 @@ abstract final class CatalogoModelos {
       precioBaseReferencial: precio == null ? null : Precio.desdeApi(precio),
       portadaUrl: _textoOpcional(m, 'portadaUrl'),
       numeroFotos: _entero(m, 'numeroFotos'),
+      // Lo calcula el servidor (RF-08); si no llega, no es cotizable.
+      cotizable: m['cotizable'] == true,
       creadoEn: _fecha(m, 'creadoEn'),
       actualizadoEn: _fecha(m, 'actualizadoEn'),
+      horasManoObraReferencia: detalle
+          ? _decimalOpcional(m, 'horasManoObraReferencia')
+          : null,
       descripcion: detalle ? _textoOpcional(m, 'descripcion') : null,
       dimensionesOrientativas: detalle
           ? _textoOpcional(m, 'dimensionesOrientativas')
@@ -96,6 +101,7 @@ abstract final class CatalogoModelos {
               nombre: _texto(mat, 'nombre'),
               unidad: _texto(mat, 'unidad'),
               activo: _booleano(mat, 'activo'),
+              cantidadReferencial: _decimalOpcional(mat, 'cantidadReferencial'),
             );
           }(),
       ],
@@ -151,6 +157,12 @@ abstract final class CatalogoModelos {
       return valor as String?;
     }
     throw FormatException('$clave no es texto');
+  }
+
+  /// Decimal de la receta (`"2.50"`) o `null`; nunca double.
+  static Precio? _decimalOpcional(Map<String, Object?> m, String clave) {
+    final valor = m[clave];
+    return valor == null ? null : Precio.desdeApi(valor);
   }
 
   static int _entero(Map<String, Object?> m, String clave) {

@@ -2,12 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/red.dart';
 import '../data/catalogo_repositories_impl.dart';
+import '../data/estimador_repository_impl.dart';
 import '../domain/entidades_catalogo.dart';
+import '../domain/receta.dart';
 import '../domain/servicios.dart';
 import 'catalogo_providers.dart';
 
 final serviciosRepositoryProvider = Provider<ServiciosRepository>(
   (ref) => ServiciosRepositoryImpl(ref.watch(apiClientProvider)),
+);
+
+/// Estimado del servidor para la receta [RF-07][RF-08].
+final estimadorRepositoryProvider = Provider<EstimadorRepository>(
+  (ref) => EstimadorRepositoryImpl(ref.watch(apiClientProvider)),
 );
 
 /// Búsqueda, filtros y página de la lista de servicios.
