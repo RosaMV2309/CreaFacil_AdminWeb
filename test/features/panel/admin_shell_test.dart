@@ -58,6 +58,10 @@ void main() {
         SeccionesPanel.pendientes,
         isNot(contains(SeccionesPanel.precios)),
       );
+      expect(
+        SeccionesPanel.pendientes,
+        isNot(contains(SeccionesPanel.cotizaciones)),
+      );
     });
 
     test('indiceDe marca la sección según la ruta', () {
@@ -133,7 +137,8 @@ void main() {
 
     expect(menu, findsNothing);
     expect(find.text('Cotizaciones'), findsOneWidget);
-    expect(find.textContaining('Disponible en la Fase 3.'), findsOneWidget);
+    // Sección real desde la 3.3b (lista vacía simulada en memoria).
+    expect(find.text('Aún no hay cotizaciones'), findsOneWidget);
 
     // Al volver a abrir, la sección activa está marcada.
     await tester.tap(find.byTooltip('Abrir el menú de navegación'));
@@ -164,6 +169,8 @@ void main() {
         } else if (seccion == SeccionesPanel.precios) {
           // Sección real desde la 3.3a: vigente simulada en memoria.
           expect(find.text('Versión vigente'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.cotizaciones) {
+          expect(find.text('Aún no hay cotizaciones'), findsOneWidget);
         } else if (seccion != SeccionesPanel.inicio) {
           expect(
             find.textContaining(seccion.textoDisponibilidad),
