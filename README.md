@@ -293,6 +293,47 @@ Arquitectura: `features/precios/` (`domain/configuracion_precios.dart`, `data/�
 (`DatosReceta`, `ValidacionesReceta`, `Complejidad`, `estimadoAlejadoDelDesde`, `EstimadorRepository`),
 `data/estimador_repository_impl.dart` y `presentation/widgets/receta_servicio.dart`.
 
+## Cotizaciones (Fase 3 · 3.3b — RF-09, RF-11, RN-01, RN-02, RN-05, RNF-05)
+
+El panel **no calcula ningún precio**: subtotales, mano de obra, valor estimado y precio final llegan del
+servidor y aquí solo se les da formato. Las rutas son de la administradora (`/admin/…`, rol ADMIN; RN-05).
+
+### Lista (menú lateral «Cotizaciones», ruta `/cotizaciones`)
+
+- `GET /admin/cotizaciones?pagina&porPagina=20&estado` → `CfDataTable` con fecha, cliente (nombre y correo),
+  servicio, complejidad, cantidad, estimado, precio final y estado.
+- Estado con `CfTag` de la paleta: **Pendiente** (acento dorado), **Enviada** (azul tenue), **Aceptada** (azul)
+  y **Rechazada** (borde coral).
+- Filtro por estado (Todas, Pendiente, Enviada, Aceptada, Rechazada; vuelve a la página 1), paginación,
+  botón «Actualizar» y estados de carga, vacío y error con «Reintentar». En pantallas estrechas la tabla se
+  muestra como tarjetas.
+
+### Detalle (`/cotizaciones/:id`, acción «Ver detalle»)
+
+- `GET /admin/cotizaciones/:id`: cliente; pedido (servicio, complejidad, cantidad, medidas y detalles del
+  diseño); desglose con la **tabla de materiales** (cantidad, precio unitario copiado y subtotal), subtotal
+  de materiales, **mano de obra** (horas por unidad × costo por hora × unidades = importe del servidor),
+  **factor de complejidad**, **total estimado** y, si existe, el precio final confirmado; **versión de
+  precios** usada («Vigente desde …») y fechas (creada, enviada y respondida).
+- Etiquetas «Estimada» / «Precio confirmado» (RN-01) y nota RN-02: «Los precios quedan guardados al cotizar;
+  no cambian si después se modifican materiales o recetas.».
+
+### Enviar con precio final (solo en PENDIENTE)
+
+- `CfDialog` con el **precio final prellenado con el estimado** (decimal > 0, punto decimal, hasta 2 decimales
+  y como máximo 99999.99), **observaciones opcionales** (hasta 1000 caracteres, el límite del backend) y la
+  explicación «Al enviarla, la cotización deja de ser estimada y el cliente podrá aceptarla o rechazarla.».
+- `PATCH /admin/cotizaciones/:id/enviar {precioFinal, observacionesAdmin?}`:
+  - **200** → mensaje de éxito y se recargan el detalle y la lista.
+  - **409** (ya no está pendiente) → se cierra el diálogo, se muestra el mensaje del servidor y se recarga.
+  - **400** → cada error en su campo (`precioFinal`, `observacionesAdmin`) y el resto en un `CfMessage`.
+  - Sin conexión u otros errores → `CfMessage` dentro del diálogo, sin perder lo escrito.
+
+Arquitectura: `features/cotizaciones/` (`domain/cotizacion.dart` con entidades, `DatosEnvio` y
+`ValidacionesEnvio`; `data/cotizaciones_repository_impl.dart`; `presentation/cotizaciones_providers.dart`,
+`cotizaciones_page.dart`, `cotizacion_detalle_page.dart` y `widgets/`). Pruebas con el repositorio simulado
+`test/helpers/cotizaciones_falso.dart` (imita el filtro, la paginación y el 409 del servidor).
+
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`
