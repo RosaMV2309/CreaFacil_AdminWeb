@@ -12,7 +12,11 @@ import '../../features/inicio/presentation/inicio_page.dart';
 import '../../features/panel/presentation/admin_shell.dart';
 import '../../features/panel/presentation/seccion_pendiente_page.dart';
 import '../../features/panel/presentation/secciones_panel.dart';
+import '../../features/pedidos/presentation/pedido_detalle_page.dart';
+import '../../features/pedidos/presentation/pedidos_page.dart';
 import '../../features/precios/presentation/precios_page.dart';
+import '../../features/solicitudes/presentation/solicitud_detalle_page.dart';
+import '../../features/solicitudes/presentation/solicitudes_page.dart';
 import 'guardia_sesion.dart';
 import 'rutas.dart';
 
@@ -92,6 +96,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) => NoTransitionPage(
                   key: state.pageKey,
                   child: CotizacionDetallePage(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: Rutas.solicitudes,
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const SolicitudesPage(),
+            ),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: SolicitudDetallePage(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: Rutas.pedidos,
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: const PedidosPage(),
+            ),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => NoTransitionPage(
+                  key: state.pageKey,
+                  child: PedidoDetallePage(id: state.pathParameters['id']!),
                 ),
               ),
             ],

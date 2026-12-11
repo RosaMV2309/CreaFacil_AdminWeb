@@ -1,6 +1,9 @@
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
 import '../../catalogo/domain/receta.dart';
+import '../../pedidos/domain/estado_pedido.dart';
+
+export '../../pedidos/domain/estado_pedido.dart' show PedidoVinculado;
 
 /// Cotizaciones de la administradora [RF-09][RF-11][RN-01][RN-02].
 ///
@@ -64,6 +67,7 @@ class CotizacionResumen {
     required this.creadaEn,
     this.enviadaEn,
     this.respondidaEn,
+    this.pedido,
   });
 
   final String id;
@@ -82,8 +86,19 @@ class CotizacionResumen {
   final DateTime? enviadaEn;
   final DateTime? respondidaEn;
 
+  /// Pedido en el que se convirtió (4.2), o `null`.
+  final PedidoVinculado? pedido;
+
   /// Solo una cotización PENDIENTE se puede enviar (RF-11).
   bool get sePuedeEnviar => estado == EstadoCotizacion.pendiente;
+
+  /// RF-12: solo una cotización ACEPTADA y sin pedido se convierte.
+  bool get sePuedeConvertir =>
+      estado == EstadoCotizacion.aceptada && pedido == null;
+
+  /// RN-02: precio que quedará en el pedido, tal como lo guarda el
+  /// servidor (precio final confirmado o, si no hay, el estimado aceptado).
+  Precio get precioAcordado => precioFinal ?? valorEstimado;
 }
 
 /// Línea de material copiada al cotizar (RN-02): cantidad total, precio
@@ -157,6 +172,7 @@ class CotizacionDetalle extends CotizacionResumen {
     required this.desglose,
     super.enviadaEn,
     super.respondidaEn,
+    super.pedido,
     this.anchoCm,
     this.altoCm,
     this.observacionesAdmin,

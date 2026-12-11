@@ -6,11 +6,12 @@ import '../../../core/design_system/cf_components.dart';
 import '../../../core/network/red.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../catalogo/domain/precio.dart';
 import '../../catalogo/presentation/widgets/comunes_catalogo.dart';
+import '../../pedidos/presentation/widgets/dialogo_convertir_pedido.dart';
 import '../domain/cotizacion.dart';
 import 'cotizaciones_providers.dart';
 import 'widgets/comunes_cotizaciones.dart';
+import 'widgets/desglose_cotizacion.dart';
 import 'widgets/dialogo_enviar_cotizacion.dart';
 
 /// Detalle de una cotización con su desglose completo [RF-09][RF-11]
@@ -23,14 +24,14 @@ class CotizacionDetallePage extends ConsumerStatefulWidget {
   static const claveVolver = ValueKey('cotizacion-volver');
   static const claveEnviar = ValueKey('cotizacion-enviar');
   static const claveAviso = ValueKey('cotizacion-aviso');
-  static const claveNotaPrecios = ValueKey('cotizacion-nota-rn02');
-  static const claveMateriales = ValueKey('cotizacion-materiales');
-  static const claveResumen = ValueKey('cotizacion-resumen');
+  static const claveNotaPrecios = DesgloseCotizacionTarjeta.claveNotaPrecios;
+  static const claveMateriales = DesgloseCotizacionTarjeta.claveMateriales;
+  static const claveResumen = DesgloseCotizacionTarjeta.claveResumen;
   static const claveEstado = ValueKey('cotizacion-estado');
+  static const claveConvertir = ValueKey('cotizacion-convertir');
+  static const claveVerPedido = ValueKey('cotizacion-ver-pedido');
 
-  static const textoNotaPrecios =
-      'Los precios quedan guardados al cotizar; no cambian si después se '
-      'modifican materiales o recetas.';
+  static const textoNotaPrecios = DesgloseCotizacionTarjeta.textoNotaPrecios;
 
   @override
   ConsumerState<CotizacionDetallePage> createState() =>
@@ -60,6 +61,27 @@ class _CotizacionDetallePageState extends ConsumerState<CotizacionDetallePage> {
           severidad: CfMessageSeverity.error,
         ),
       },
+    );
+  }
+
+  /// RF-12: convierte la cotización ACEPTADA; si va bien, navega al pedido.
+  Future<void> _convertir(CotizacionDetalle cotizacion) async {
+    setState(() => _aviso = null);
+    final rechazo = await DialogoConvertirPedido.convertirYNavegar(
+      context,
+      ref,
+      cotizacion,
+    );
+    if (rechazo == null || !mounted) {
+      return;
+    }
+    recargarCotizacion(ref, widget.id);
+    setState(
+      () => _aviso = AvisoCatalogo(
+        '$rechazo Se actualizaron los datos.',
+        titulo: 'No se pudo convertir',
+        severidad: CfMessageSeverity.error,
+      ),
     );
   }
 
@@ -159,12 +181,27 @@ class _CotizacionDetallePageState extends ConsumerState<CotizacionDetallePage> {
             icon: Icons.send_rounded,
             onPressed: actualizando ? null : () => _enviar(c),
           ),
+        if (c.sePuedeConvertir)
+          CfButton(
+            key: CotizacionDetallePage.claveConvertir,
+            label: 'Convertir en pedido',
+            icon: Icons.assignment_turned_in_outlined,
+            onPressed: actualizando ? null : () => _convertir(c),
+          ),
+        if (c.pedido != null)
+          CfButton(
+            key: CotizacionDetallePage.claveVerPedido,
+            label: 'Ver pedido (${c.pedido!.estado.etiqueta.toLowerCase()})',
+            icon: Icons.assignment_outlined,
+            variant: CfButtonVariant.secondary,
+            onPressed: () => context.go(Rutas.pedido(c.pedido!.id)),
+          ),
       ],
     );
 
     final cliente = CfCard(
       title: 'Cliente',
-      child: _Datos(
+      child: DatosTarjeta(
         filas: [('Nombre', c.cliente.nombre), ('Correo', c.cliente.email)],
       ),
     );
@@ -174,7 +211,7 @@ class _CotizacionDetallePageState extends ConsumerState<CotizacionDetallePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Datos(
+          DatosTarjeta(
             filas: [
               ('Servicio', c.servicioNombre),
               ('Complejidad', c.complejidad.etiqueta),
@@ -206,7 +243,7 @@ class _CotizacionDetallePageState extends ConsumerState<CotizacionDetallePage> {
 
     final fechas = CfCard(
       title: 'Versión de precios y fechas',
-      child: _Datos(
+      child: DatosTarjeta(
         filas: [
           (
             'Versión de precios',
@@ -247,172 +284,7 @@ class _CotizacionDetallePageState extends ConsumerState<CotizacionDetallePage> {
         },
       ),
       separacion,
-      _Desglose(cotizacion: c),
+      DesgloseCotizacionTarjeta(cotizacion: c),
     ];
   }
-}
-
-/// Pares «etiqueta: valor» de una tarjeta.
-class _Datos extends StatelessWidget {
-  const _Datos({required this.filas});
-
-  final List<(String, String)> filas;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = CfTokens.of(context);
-    final textos = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (etiqueta, valor) in filas)
-          Padding(
-            padding: EdgeInsets.only(bottom: tokens.espacioSm),
-            child: Wrap(
-              spacing: tokens.espacioSm,
-              children: [
-                Text(
-                  '$etiqueta:',
-                  style: textos.labelLarge?.copyWith(
-                    color: AppColors.complementario,
-                  ),
-                ),
-                Text(valor, style: textos.bodyMedium),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Desglose: materiales, mano de obra, factor y totales (RN-02).
-class _Desglose extends StatelessWidget {
-  const _Desglose({required this.cotizacion});
-
-  final CotizacionDetalle cotizacion;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = CfTokens.of(context);
-    final textos = Theme.of(context).textTheme;
-    final c = cotizacion;
-    final d = c.desglose;
-
-    Widget linea(
-      String titulo,
-      String valor, {
-      String? detalle,
-      bool total = false,
-    }) {
-      final estilo = total
-          ? textos.titleMedium?.copyWith(fontWeight: FontWeight.w700)
-          : textos.bodyMedium;
-      return Container(
-        padding: EdgeInsets.symmetric(vertical: tokens.espacioSm),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.borde)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(titulo, style: estilo),
-                  if (detalle != null) Text(detalle, style: textos.bodySmall),
-                ],
-              ),
-            ),
-            SizedBox(width: tokens.espacioMd),
-            Text(valor, style: estilo, textAlign: TextAlign.right),
-          ],
-        ),
-      );
-    }
-
-    return CfCard(
-      title: 'Desglose de la cotización',
-      subtitle: 'Valores calculados y guardados por el servidor al cotizar.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const CfMessage(
-            key: CotizacionDetallePage.claveNotaPrecios,
-            text: CotizacionDetallePage.textoNotaPrecios,
-          ),
-          SizedBox(height: tokens.espacioLg),
-          Text('Materiales', style: textos.titleMedium),
-          SizedBox(height: tokens.espacioSm),
-          CfDataTable<LineaMaterialCotizada>(
-            key: CotizacionDetallePage.claveMateriales,
-            etiqueta: 'Materiales de la cotización',
-            filas: d.materiales,
-            anchoMinimoTabla: 640,
-            tituloVacio: 'Sin materiales',
-            columnas: [
-              CfColumna(
-                titulo: 'Material',
-                flex: 3,
-                celda: (l) => Text(
-                  l.nombre,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              CfColumna(
-                titulo: 'Cantidad',
-                flex: 2,
-                numerica: true,
-                celda: (l) => Text(
-                  '${FormatoCotizacion.decimal(l.cantidad)} ${l.unidad}',
-                ),
-              ),
-              CfColumna(
-                titulo: 'Precio unitario',
-                flex: 2,
-                numerica: true,
-                celda: (l) => Text(l.precioUnitario.formateado),
-              ),
-              CfColumna(
-                titulo: 'Subtotal',
-                flex: 2,
-                numerica: true,
-                celda: (l) => Text(l.subtotal.formateado),
-              ),
-            ],
-          ),
-          SizedBox(height: tokens.espacioLg),
-          Column(
-            key: CotizacionDetallePage.claveResumen,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              linea('Subtotal de materiales', d.subtotalMateriales.formateado),
-              linea(
-                'Mano de obra',
-                d.costoManoObra.formateado,
-                detalle:
-                    '${FormatoCotizacion.decimal(d.horasManoObra)} h por '
-                    'unidad × ${d.costoManoObraHora.formateado}/h × '
-                    '${FormatoCotizacion.unidades(c.cantidad)}',
-              ),
-              linea(
-                'Factor de complejidad (${c.complejidad.etiqueta})',
-                '×${FormatoCotizacion.decimal(d.factorComplejidad)}',
-              ),
-              linea('Total estimado', d.valorEstimado.formateado, total: true),
-              if (c.precioFinal != null)
-                linea(
-                  'Precio final confirmado',
-                  _precio(c.precioFinal!),
-                  total: true,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _precio(Precio p) => p.formateado;
 }

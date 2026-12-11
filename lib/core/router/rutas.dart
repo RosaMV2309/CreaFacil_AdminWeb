@@ -15,8 +15,17 @@ abstract final class Rutas {
   /// Detalle de una cotización: `/cotizaciones/<id>` (Fase 3).
   static String cotizacion(String id) => '$cotizaciones/$id';
 
-  /// Solicitudes y pedidos (Fase 4).
+  /// Solicitudes de los clientes (Fase 4).
+  static const solicitudes = '/solicitudes';
+
+  /// Detalle de una solicitud: `/solicitudes/<id>` (Fase 4).
+  static String solicitud(String id) => '$solicitudes/$id';
+
+  /// Pedidos (Fase 4).
   static const pedidos = '/pedidos';
+
+  /// Detalle de un pedido: `/pedidos/<id>` (Fase 4).
+  static String pedido(String id) => '$pedidos/$id';
 
   /// Agenda (Fase 5).
   static const agenda = '/agenda';
