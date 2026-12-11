@@ -22,6 +22,7 @@ CotizacionDetalle cotizacionPrueba({
   String? altoCm = '40.00',
   String? observaciones,
   DateTime? creadaEn,
+  PedidoVinculado? pedido,
 }) => CotizacionDetalle(
   id: id,
   cliente: ClienteCotizacion(
@@ -50,6 +51,7 @@ CotizacionDetalle cotizacionPrueba({
   altoCm: altoCm,
   detallesDiseno: 'Piñata de unicornio con colores pastel',
   observacionesAdmin: observaciones,
+  pedido: pedido,
   desglose: DesgloseCotizacion(
     materiales: [
       LineaMaterialCotizada(
@@ -166,6 +168,33 @@ class RepositorioCotizacionesFalso implements CotizacionesRepository {
     return enviada;
   }
 
+  /// Copia de [c] con otro estado o pedido (para simular al servidor).
+  static CotizacionDetalle copia(
+    CotizacionDetalle c, {
+    EstadoCotizacion? estado,
+    PedidoVinculado? pedido,
+  }) => CotizacionDetalle(
+    id: c.id,
+    cliente: c.cliente,
+    servicioId: c.servicioId,
+    servicioNombre: c.servicioNombre,
+    complejidad: c.complejidad,
+    cantidad: c.cantidad,
+    estado: estado ?? c.estado,
+    esEstimada: c.esEstimada,
+    valorEstimado: c.valorEstimado,
+    precioFinal: c.precioFinal,
+    creadaEn: c.creadaEn,
+    enviadaEn: c.enviadaEn,
+    respondidaEn: c.respondidaEn,
+    anchoCm: c.anchoCm,
+    altoCm: c.altoCm,
+    detallesDiseno: c.detallesDiseno,
+    observacionesAdmin: c.observacionesAdmin,
+    desglose: c.desglose,
+    pedido: pedido ?? c.pedido,
+  );
+
   static CotizacionDetalle _con(
     CotizacionDetalle c, {
     required EstadoCotizacion estado,
@@ -190,6 +219,7 @@ class RepositorioCotizacionesFalso implements CotizacionesRepository {
     detallesDiseno: c.detallesDiseno,
     observacionesAdmin: observaciones ?? c.observacionesAdmin,
     desglose: c.desglose,
+    pedido: c.pedido,
   );
 }
 

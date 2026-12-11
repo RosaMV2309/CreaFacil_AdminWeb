@@ -10,7 +10,9 @@ import 'package:flutter_riverpod/misc.dart';
 
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
+import 'pedidos_falso.dart';
 import 'precios_falso.dart';
+import 'solicitudes_falso.dart';
 
 /// Adaptador HTTP falso para Dio: registra las peticiones y responde con
 /// [responder] sin tocar la red.
@@ -106,4 +108,7 @@ List<Override> apiConectada() => [
   ...preciosSimulados(),
   // Las cotizaciones, vacías y en memoria (sin red).
   ...cotizacionesSimuladas(),
+  // Las solicitudes y los pedidos, vacíos y en memoria (sin red).
+  ...solicitudesSimuladas(),
+  ...pedidosSimulados(),
 ];
