@@ -39,13 +39,14 @@ final menu = find.byKey(AdminShell.claveMenu);
 
 void main() {
   group('SeccionesPanel', () {
-    test('las 7 secciones del DERCAS con su fase', () {
+    test('las 8 secciones del DERCAS con su fase', () {
       expect(SeccionesPanel.todas.map((s) => (s.titulo, s.fase)), [
         ('Inicio', 0),
         ('Catálogo', 2),
         ('Precios', 3),
         ('Cotizaciones', 3),
-        ('Solicitudes y pedidos', 4),
+        ('Solicitudes', 4),
+        ('Pedidos', 4),
         ('Agenda', 5),
         ('Reportes', 7),
       ]);
@@ -62,11 +63,17 @@ void main() {
         SeccionesPanel.pendientes,
         isNot(contains(SeccionesPanel.cotizaciones)),
       );
+      expect(SeccionesPanel.pendientes, [
+        SeccionesPanel.agenda,
+        SeccionesPanel.reportes,
+      ]);
     });
 
     test('indiceDe marca la sección según la ruta', () {
       expect(SeccionesPanel.indiceDe('/'), 0);
-      expect(SeccionesPanel.indiceDe('/agenda'), 5);
+      expect(SeccionesPanel.indiceDe('/solicitudes/s1'), 4);
+      expect(SeccionesPanel.indiceDe('/pedidos/p1'), 5);
+      expect(SeccionesPanel.indiceDe('/agenda'), 6);
       expect(SeccionesPanel.indiceDe('/catalogo/servicios/3'), 1);
       expect(SeccionesPanel.indiceDe('/catalogos'), 0);
       expect(SeccionesPanel.indiceDe('/desconocida'), 0);
@@ -89,14 +96,18 @@ void main() {
       AppColors.complementario,
     );
     expect(
-      find.descendant(of: riel, matching: find.text('Solicitudes y pedidos')),
+      find.descendant(of: riel, matching: find.text('Solicitudes')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: riel, matching: find.text('Pedidos')),
       findsOneWidget,
     );
 
     await tester.tap(find.descendant(of: riel, matching: find.text('Agenda')));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<NavigationRail>(riel).selectedIndex, 5);
+    expect(tester.widget<NavigationRail>(riel).selectedIndex, 6);
     expect(find.byType(CfEmptyState), findsOneWidget);
     expect(find.textContaining('Disponible en la Fase 5.'), findsOneWidget);
   });
@@ -111,8 +122,8 @@ void main() {
     await tester.tap(find.descendant(of: riel, matching: find.text('Pedidos')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Solicitudes y pedidos'), findsOneWidget);
-    expect(find.textContaining('Disponible en la Fase 4.'), findsOneWidget);
+    // Sección real desde la 4.3b (lista vacía simulada en memoria).
+    expect(find.text('Aún no hay pedidos'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -171,6 +182,10 @@ void main() {
           expect(find.text('Versión vigente'), findsOneWidget);
         } else if (seccion == SeccionesPanel.cotizaciones) {
           expect(find.text('Aún no hay cotizaciones'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.solicitudes) {
+          expect(find.text('Aún no hay solicitudes'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.pedidos) {
+          expect(find.text('Aún no hay pedidos'), findsOneWidget);
         } else if (seccion != SeccionesPanel.inicio) {
           expect(
             find.textContaining(seccion.textoDisponibilidad),

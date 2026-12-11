@@ -79,16 +79,28 @@ abstract final class SeccionesPanel {
         'Lista y revisión de las cotizaciones estimadas (RF-09 y RF-11).',
   );
 
+  static const solicitudes = SeccionPanel(
+    titulo: 'Solicitudes',
+    etiquetaCorta: 'Solicitudes',
+    ruta: Rutas.solicitudes,
+    icono: Icons.mark_email_unread_outlined,
+    iconoSeleccionado: Icons.mark_email_unread_rounded,
+    fase: 4,
+    descripcion:
+        'Solicitudes de los clientes con imágenes y fecha deseada; '
+        'responder con precio (RF-21 y RF-11).',
+  );
+
   static const pedidos = SeccionPanel(
-    titulo: 'Solicitudes y pedidos',
+    titulo: 'Pedidos',
     etiquetaCorta: 'Pedidos',
     ruta: Rutas.pedidos,
     icono: Icons.assignment_outlined,
     iconoSeleccionado: Icons.assignment_rounded,
     fase: 4,
     descripcion:
-        'Solicitudes de los clientes, conversión en pedidos y cambio de '
-        'estados (RF-12, RF-13, RF-14 y RF-21).',
+        'Conversión en pedidos, fechas y cambio de estados '
+        '(RF-12, RF-13 y RF-14).',
   );
 
   static const agenda = SeccionPanel(
@@ -119,13 +131,14 @@ abstract final class SeccionesPanel {
     catalogo,
     precios,
     cotizaciones,
+    solicitudes,
     pedidos,
     agenda,
     reportes,
   ];
 
   /// Secciones que todavía son marcadores de posición.
-  static const pendientes = [pedidos, agenda, reportes];
+  static const pendientes = [agenda, reportes];
 
   /// Índice de la sección que corresponde a [ubicacion] (Inicio si no hay).
   static int indiceDe(String ubicacion) {

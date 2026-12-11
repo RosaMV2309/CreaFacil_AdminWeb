@@ -23,6 +23,7 @@ abstract final class CotizacionesModelos {
       creadaEn: _fecha(m['creadaEn'])!,
       enviadaEn: _fecha(m['enviadaEn']),
       respondidaEn: _fecha(m['respondidaEn']),
+      pedido: PedidoVinculado.desdeJson(m['pedido']),
     );
   }
 
@@ -49,6 +50,7 @@ abstract final class CotizacionesModelos {
       creadaEn: r.creadaEn,
       enviadaEn: r.enviadaEn,
       respondidaEn: r.respondidaEn,
+      pedido: r.pedido,
       anchoCm: _textoOpcional(m['anchoCm']),
       altoCm: _textoOpcional(m['altoCm']),
       detallesDiseno: _texto(m, 'detallesDiseno'),
