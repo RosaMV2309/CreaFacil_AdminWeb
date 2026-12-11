@@ -334,6 +334,56 @@ Arquitectura: `features/cotizaciones/` (`domain/cotizacion.dart` con entidades, 
 `cotizaciones_page.dart`, `cotizacion_detalle_page.dart` y `widgets/`). Pruebas con el repositorio simulado
 `test/helpers/cotizaciones_falso.dart` (imita el filtro, la paginación y el 409 del servidor).
 
+## Solicitudes (Fase 4 · 4.3b - RF-21, RF-11, RF-12, RN-05, RNF-05)
+
+El panel no calcula precios ni fechas: todo llega del servidor (rutas `/admin/...`, rol ADMIN; RN-05).
+
+### Lista (menú lateral «Solicitudes», ruta `/solicitudes`)
+
+- `GET /admin/solicitudes?pagina&porPagina=20&estado` → `CfDataTable` con fecha, cliente, servicio,
+  fecha deseada, estado (`CfTag`), valor y origen de la cotización (calculada o manual).
+- Filtro por estado (vuelve a la página 1), paginación, «Actualizar» y estados de carga, vacío y error con
+  «Reintentar». En pantallas estrechas la tabla se muestra como tarjetas.
+
+### Detalle (`/solicitudes/:id`)
+
+- `GET /admin/solicitudes/:id`: cliente con enlace externo a **WhatsApp** (`https://wa.me/<número>`, paquete
+  `url_launcher`) si tiene teléfono; descripción, fecha deseada y **galería** de imágenes de referencia. Los
+  enlaces de las imágenes son temporales: el detalle se recarga antes de que caduquen.
+- Cotización con su desglose; si el origen es MANUAL se muestra «Precio fijado por la administradora».
+- Si ya hay pedido: botón «Ver pedido». Si la cotización está ACEPTADA sin pedido: «Convertir en pedido».
+- **Responder con precio** (solo si no tiene cotización): `CfDialog` con precio final y observaciones
+  opcionales → `PATCH /admin/solicitudes/:id/responder`. 400 → error en su campo; 409 → aviso y recarga.
+
+## Pedidos (Fase 4 · 4.3b - RF-12, RF-13, RN-02, RN-05, RNF-05)
+
+### Convertir en pedido (desde el detalle de una cotización o de una solicitud ACEPTADA sin pedido)
+
+- `CfDialog` con fecha de inicio (desde hoy), fecha de entrega prevista (≥ inicio), duración opcional (si se
+  deja vacía el servidor usa los días entre inicio y entrega), notas internas y comentario («El cliente verá
+  este comentario»). Muestra el precio acordado con la nota RN-02 «Este precio queda fijo en el pedido».
+- `POST /admin/pedidos` → 201 navega al pedido; 400 → error en su campo; 409 → mensaje y recarga.
+
+### Lista (menú lateral «Pedidos», ruta `/pedidos`)
+
+- `GET /admin/pedidos?estado&entregaDesde&entregaHasta&pagina&porPagina=20`: filtros por estado y rango de
+  fecha de entrega, paginación y tarjetas en móvil.
+
+### Detalle (`/pedidos/:id`)
+
+- Cliente, servicio, **precio acordado (no editable)**, fechas, duración, notas, historial (usuario y
+  comentario), desglose de la cotización y solicitud enlazada.
+- Solo aparecen los botones de las **transiciones válidas** (`EstadoPedido.siguientes`, único lugar de la
+  tabla, igual que el servidor): Pendiente → En proceso | Cancelado; En proceso → Listo | Cancelado;
+  Listo → Entregado | Cancelado. Cada cambio pide confirmación y comentario opcional; cancelar exige además
+  marcar «Entiendo que el pedido cancelado no se puede reactivar».
+- «Editar fechas y notas» (solo si no es final) → `PATCH /admin/pedidos/:id` con lo que cambia.
+- `PATCH /admin/pedidos/:id/estado`; 409 → aviso y recarga.
+
+Arquitectura: `features/solicitudes/` y `features/pedidos/` (`data` / `domain` / `presentation`), con
+utilidades comunes en `core/datos`, `core/enlaces` y `core/fechas`. Pruebas con los repositorios simulados
+`test/helpers/solicitudes_falso.dart` y `test/helpers/pedidos_falso.dart`.
+
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`
