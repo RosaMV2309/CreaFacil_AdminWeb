@@ -128,7 +128,7 @@ class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
           etiqueta: 'Tabla de pagos',
           filas: pagina?.datos ?? const [],
           cargando: estado.isLoading,
-          anchoMinimoTabla: 980,
+          anchoMinimoTabla: 900,
           anchoAcciones: 112,
           error: error == null
               ? null
