@@ -10,6 +10,8 @@ import '../../../core/theme/app_colors.dart';
 import '../../catalogo/presentation/widgets/comunes_catalogo.dart';
 import '../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
 import '../../cotizaciones/presentation/widgets/desglose_cotizacion.dart';
+import '../../pagos/presentation/pagos_providers.dart';
+import '../../pagos/presentation/widgets/tarjeta_pagos_pedido.dart';
 import '../domain/pedido.dart';
 import 'pedidos_providers.dart';
 import 'widgets/comunes_pedidos.dart';
@@ -32,6 +34,7 @@ class PedidoDetallePage extends ConsumerStatefulWidget {
   static const claveNotaPrecio = ValueKey('pedido-nota-rn02');
   static const claveVerSolicitud = ValueKey('pedido-ver-solicitud');
   static const claveVerCotizacion = ValueKey('pedido-ver-cotizacion');
+  static const claveAvisoPagos = ValueKey('pedido-aviso-pagos');
 
   static ValueKey<String> claveTransicion(EstadoPedido destino) =>
       ValueKey('pedido-a-${destino.api}');
@@ -47,6 +50,9 @@ class PedidoDetallePage extends ConsumerStatefulWidget {
 class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
   AvisoCatalogo? _aviso;
 
+  /// `avisoPagos` de la respuesta del cambio a ENTREGADO (informativos).
+  List<String> _avisosPagos = const [];
+
   void _mostrarResultado(
     ResultadoAccion<PedidoDetalle>? resultado,
     String titulo,
@@ -56,8 +62,13 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
       return;
     }
     recargarPedido(ref, widget.id);
-    setState(
-      () => _aviso = switch (resultado) {
+    ref.invalidate(pagoPedidoProvider(widget.id));
+    setState(() {
+      _avisosPagos = switch (resultado) {
+        AccionRealizada(:final valor) => valor.avisoPagos,
+        AccionRechazada() => const [],
+      };
+      _aviso = switch (resultado) {
         AccionRealizada(:final valor) => AvisoCatalogo(
           texto(valor),
           titulo: titulo,
@@ -67,12 +78,15 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
           titulo: 'No se pudo completar',
           severidad: CfMessageSeverity.error,
         ),
-      },
-    );
+      };
+    });
   }
 
   Future<void> _cambiar(PedidoDetalle p, EstadoPedido destino) async {
-    setState(() => _aviso = null);
+    setState(() {
+      _aviso = null;
+      _avisosPagos = const [];
+    });
     final r = await DialogoCambioEstado.abrir(context, p, destino);
     _mostrarResultado(
       r,
@@ -130,6 +144,15 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
           _aviso!.mostrar(
             key: PedidoDetallePage.claveAviso,
             onClose: () => setState(() => _aviso = null),
+          ),
+          SizedBox(height: tokens.espacioLg),
+        ],
+        if (_avisosPagos.isNotEmpty) ...[
+          CfMessage(
+            key: PedidoDetallePage.claveAvisoPagos,
+            title: 'Pagos pendientes (solo aviso)',
+            text: _avisosPagos.join('\n'),
+            onClose: () => setState(() => _avisosPagos = const []),
           ),
           SizedBox(height: tokens.espacioLg),
         ],
@@ -294,6 +317,8 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
             TarjetaCliente(cliente: p.cliente),
             separacion,
             datos,
+            separacion,
+            TarjetaPagosPedido(pedidoId: p.id),
             if (tarjetaSolicitud != null) ...[separacion, tarjetaSolicitud],
           ];
           if (r.maxWidth < 900) {

@@ -39,7 +39,7 @@ final menu = find.byKey(AdminShell.claveMenu);
 
 void main() {
   group('SeccionesPanel', () {
-    test('las 8 secciones del DERCAS con su fase', () {
+    test('las 9 secciones (DERCAS y pagos v1.1) con su fase', () {
       expect(SeccionesPanel.todas.map((s) => (s.titulo, s.fase)), [
         ('Inicio', 0),
         ('Catálogo', 2),
@@ -47,6 +47,7 @@ void main() {
         ('Cotizaciones', 3),
         ('Solicitudes', 4),
         ('Pedidos', 4),
+        ('Pagos', 4),
         ('Agenda', 5),
         ('Reportes', 7),
       ]);
@@ -73,7 +74,8 @@ void main() {
       expect(SeccionesPanel.indiceDe('/'), 0);
       expect(SeccionesPanel.indiceDe('/solicitudes/s1'), 4);
       expect(SeccionesPanel.indiceDe('/pedidos/p1'), 5);
-      expect(SeccionesPanel.indiceDe('/agenda'), 6);
+      expect(SeccionesPanel.indiceDe('/pagos'), 6);
+      expect(SeccionesPanel.indiceDe('/agenda'), 7);
       expect(SeccionesPanel.indiceDe('/catalogo/servicios/3'), 1);
       expect(SeccionesPanel.indiceDe('/catalogos'), 0);
       expect(SeccionesPanel.indiceDe('/desconocida'), 0);
@@ -107,7 +109,7 @@ void main() {
     await tester.tap(find.descendant(of: riel, matching: find.text('Agenda')));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<NavigationRail>(riel).selectedIndex, 6);
+    expect(tester.widget<NavigationRail>(riel).selectedIndex, 7);
     expect(find.byType(CfEmptyState), findsOneWidget);
     expect(find.textContaining('Disponible en la Fase 5.'), findsOneWidget);
   });
@@ -186,6 +188,8 @@ void main() {
           expect(find.text('Aún no hay solicitudes'), findsOneWidget);
         } else if (seccion == SeccionesPanel.pedidos) {
           expect(find.text('Aún no hay pedidos'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.pagos) {
+          expect(find.text('No hay pagos por revisar'), findsOneWidget);
         } else if (seccion != SeccionesPanel.inicio) {
           expect(
             find.textContaining(seccion.textoDisponibilidad),

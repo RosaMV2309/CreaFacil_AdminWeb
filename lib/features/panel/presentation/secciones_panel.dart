@@ -103,6 +103,18 @@ abstract final class SeccionesPanel {
         '(RF-12, RF-13 y RF-14).',
   );
 
+  static const pagos = SeccionPanel(
+    titulo: 'Pagos',
+    etiquetaCorta: 'Pagos',
+    ruta: Rutas.pagos,
+    icono: Icons.account_balance_wallet_outlined,
+    iconoSeleccionado: Icons.account_balance_wallet_rounded,
+    fase: 4,
+    descripcion:
+        'Comprobantes por revisar, pagos registrados y configuración de la '
+        'cuenta y del anticipo (borrador DERCAS v1.1).',
+  );
+
   static const agenda = SeccionPanel(
     titulo: 'Agenda',
     etiquetaCorta: 'Agenda',
@@ -133,6 +145,7 @@ abstract final class SeccionesPanel {
     cotizaciones,
     solicitudes,
     pedidos,
+    pagos,
     agenda,
     reportes,
   ];

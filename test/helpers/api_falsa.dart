@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/misc.dart';
 
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
+import 'pagos_falso.dart';
 import 'pedidos_falso.dart';
 import 'precios_falso.dart';
 import 'solicitudes_falso.dart';
@@ -111,4 +112,6 @@ List<Override> apiConectada() => [
   // Las solicitudes y los pedidos, vacíos y en memoria (sin red).
   ...solicitudesSimuladas(),
   ...pedidosSimulados(),
+  // Los pagos, en memoria (sin red ni datos reales).
+  ...pagosSimulados(),
 ];
