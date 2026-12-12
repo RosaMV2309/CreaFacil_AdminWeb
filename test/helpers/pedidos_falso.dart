@@ -3,6 +3,7 @@ import 'package:creafacil_admin/core/network/red.dart';
 import 'package:creafacil_admin/features/catalogo/domain/entidades_catalogo.dart';
 import 'package:creafacil_admin/features/catalogo/domain/precio.dart';
 import 'package:creafacil_admin/features/cotizaciones/domain/cotizacion.dart';
+import 'package:creafacil_admin/features/pagos/domain/resumen_pagos.dart';
 import 'package:creafacil_admin/features/pedidos/domain/pedido.dart';
 import 'package:creafacil_admin/features/pedidos/presentation/pedidos_providers.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -42,6 +43,7 @@ PedidoDetalle pedidoPrueba({
   List<CambioPedido>? historial,
   CotizacionDetalle? cotizacion,
   SolicitudDelPedido? solicitud,
+  ResumenPagos? pagos,
 }) => PedidoDetalle(
   id: id,
   estado: estado,
@@ -74,6 +76,7 @@ PedidoDetalle pedidoPrueba({
       ],
   cotizacion: cotizacion,
   solicitud: solicitud,
+  pagos: pagos,
 );
 
 /// Repositorio en memoria que imita a `/admin/pedidos`: filtra, pagina,
@@ -94,6 +97,10 @@ class RepositorioPedidosFalso implements PedidosRepository {
 
   /// Simula que otra sesión cambió el estado antes (→ 409).
   EstadoPedido? estadoAntesDeCambiar;
+
+  /// `avisoPagos` que devuelve el cambio a ENTREGADO.
+  List<String> avisoPagos = const [];
+  ApiException? errorCambiar;
   final llamadas = <String>[];
   final cuerpos = <Map<String, Object?>>[];
 
@@ -192,6 +199,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
   ) async {
     llamadas.add('estado:$id:${datos.estado.api}');
     cuerpos.add(datos.aJson());
+    if (errorCambiar != null) throw errorCambiar!;
     final i = pedidos.indexWhere((p) => p.id == id);
     var actual = pedidos[i];
     if (estadoAntesDeCambiar != null) {
@@ -220,7 +228,9 @@ class RepositorioPedidosFalso implements PedidosRepository {
       ],
     );
     pedidos[i] = nuevo;
-    return nuevo;
+    return datos.estado == EstadoPedido.entregado
+        ? _con(nuevo, avisoPagos: avisoPagos)
+        : nuevo;
   }
 
   @override
@@ -258,6 +268,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
     DateTime? entrega,
     int? duracion,
     String? notas,
+    List<String> avisoPagos = const [],
   }) => PedidoDetalle(
     id: p.id,
     estado: estado ?? p.estado,
@@ -275,6 +286,11 @@ class RepositorioPedidosFalso implements PedidosRepository {
     notas: notas == null ? p.notas : (notas.isEmpty ? null : notas),
     cotizacion: p.cotizacion,
     solicitud: p.solicitud,
+    pagos: p.pagos,
+    ocupaAgenda: p.ocupaAgenda,
+    anticipoVenceEn: p.anticipoVenceEn,
+    anticipoVencido: p.anticipoVencido,
+    avisoPagos: avisoPagos,
   );
 }
 
