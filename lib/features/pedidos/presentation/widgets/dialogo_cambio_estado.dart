@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design_system/cf_components.dart';
+import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../pagos/domain/pago.dart';
 import '../../domain/pedido.dart';
 import '../pedidos_providers.dart';
 import 'comunes_pedidos.dart';
@@ -27,6 +29,14 @@ class DialogoCambioEstado extends ConsumerStatefulWidget {
   static const claveCancelar = ValueKey('estado-cancelar');
   static const claveCasilla = ValueKey('estado-casilla-cancelar');
   static const claveError = ValueKey('estado-error');
+  static const clavePagoFinal = ValueKey('estado-pago-final');
+  static const claveMetodo = ValueKey('estado-pago-metodo');
+  static const claveFechaPago = ValueKey('estado-pago-fecha');
+  static const claveReferencia = ValueKey('estado-pago-referencia');
+
+  static const textoPagoFinal =
+      'Si el cliente paga el saldo al recoger, regístralo aquí. El monto lo '
+      'fija el servidor. Si no lo registras, el saldo queda pendiente.';
 
   static const textoComentario = 'El cliente verá este comentario.';
   static const textoCancelacion =
@@ -52,14 +62,42 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
   final _comentario = TextEditingController();
   bool _enviando = false;
   bool _entendido = false;
+  bool _pagoFinal = false;
+  MetodoPago _metodo = MetodoPago.efectivo;
+  final _fechaPago = TextEditingController();
+  final _referencia = TextEditingController();
+  Map<String, String> _errores = const {};
   String? _errorComentario;
   String? _error;
 
   bool get _cancela => widget.destino == EstadoPedido.cancelado;
 
+  /// Pago final al entregar: solo si el saldo sigue pendiente según el
+  /// servidor (o si la vista aún no trae los pagos).
+  bool get _ofrecePagoFinal {
+    final pagos = widget.pedido.pagos;
+    return widget.destino == EstadoPedido.entregado &&
+        (pagos == null || pagos.estadoSaldo == EstadoSaldo.pendiente);
+  }
+
+  static const _campos = {
+    'comentario',
+    'pagoSaldo.metodo',
+    'pagoSaldo.fechaPago',
+    'pagoSaldo.referencia',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _fechaPago.text = Dia.formato(ref.read(relojProvider)());
+  }
+
   @override
   void dispose() {
     _comentario.dispose();
+    _fechaPago.dispose();
+    _referencia.dispose();
     super.dispose();
   }
 
@@ -71,6 +109,7 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
       _enviando = true;
       _error = null;
       _errorComentario = null;
+      _errores = const {};
     });
     try {
       final pedido = await ref
@@ -80,6 +119,13 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
             DatosCambioEstado(
               estado: widget.destino,
               comentario: _comentario.text,
+              pagoSaldo: _ofrecePagoFinal && _pagoFinal
+                  ? DatosPagoSaldo(
+                      metodo: _metodo,
+                      fechaPago: Dia.leer(_fechaPago.text)!,
+                      referencia: _referencia.text,
+                    )
+                  : null,
             ),
           );
       if (mounted) {
@@ -89,7 +135,7 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
       if (!mounted) {
         return;
       }
-      final r = repartirError<PedidoDetalle>(error, const {'comentario'});
+      final r = repartirError<PedidoDetalle>(error, _campos);
       if (r.rechazo != null) {
         Navigator.of(context).pop(r.rechazo);
         return;
@@ -97,6 +143,7 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
       setState(() {
         _enviando = false;
         _errorComentario = r.porCampo['comentario'];
+        _errores = r.porCampo;
         _error = r.aviso;
       });
     }
@@ -171,6 +218,10 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
               ),
               SizedBox(height: tokens.espacioLg),
             ],
+            if (_ofrecePagoFinal) ...[
+              _seccionPagoFinal(context),
+              SizedBox(height: tokens.espacioLg),
+            ],
             CfTextarea(
               key: DialogoCambioEstado.claveComentario,
               label: 'Comentario para el cliente (opcional)',
@@ -184,6 +235,84 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// «Registrar el pago final ahora» (opcional) → `pagoSaldo`.
+  Widget _seccionPagoFinal(BuildContext context) {
+    final tokens = CfTokens.of(context);
+    final textos = Theme.of(context).textTheme;
+    final hoy = ref.read(relojProvider)();
+    final saldo = widget.pedido.pagos?.pendiente(TipoPago.saldo);
+    return CfCard(
+      key: DialogoCambioEstado.clavePagoFinal,
+      variant: CfCardVariant.pastel,
+      padding: EdgeInsets.all(tokens.espacioMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CheckboxListTile(
+            value: _pagoFinal,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            activeColor: AppColors.primario,
+            title: const Text('Registrar el pago final ahora'),
+            subtitle: Text(
+              saldo == null
+                  ? DialogoCambioEstado.textoPagoFinal
+                  : 'Saldo pendiente: ${saldo.formateado}. '
+                        '${DialogoCambioEstado.textoPagoFinal}',
+              style: textos.bodySmall,
+            ),
+            onChanged: _enviando
+                ? null
+                : (v) => setState(() => _pagoFinal = v ?? false),
+          ),
+          if (_pagoFinal) ...[
+            SizedBox(height: tokens.espacioSm),
+            CfSelect<MetodoPago>(
+              key: DialogoCambioEstado.claveMetodo,
+              label: 'Método del pago final',
+              valor: _metodo,
+              errorText: _errores['pagoSaldo.metodo'],
+              opciones: [
+                for (final m in MetodoPago.values) CfOpcion(m, m.etiqueta),
+              ],
+              onChanged: _enviando ? null : (m) => setState(() => _metodo = m),
+            ),
+            SizedBox(height: tokens.espacioMd),
+            CampoFecha(
+              key: DialogoCambioEstado.claveFechaPago,
+              label: 'Fecha del pago final',
+              controller: _fechaPago,
+              enabled: !_enviando,
+              primera: DateTime(hoy.year, hoy.month, hoy.day - 365),
+              errorText: _errores['pagoSaldo.fechaPago'],
+              validator: (t) {
+                final d = Dia.leer(t ?? '');
+                if ((t ?? '').trim().isNotEmpty && d == null) {
+                  return 'Usa el formato dd/mm/aaaa.';
+                }
+                return ValidacionesPagos.fechaPago(d, hoy: hoy);
+              },
+            ),
+            if (_metodo == MetodoPago.transferencia) ...[
+              SizedBox(height: tokens.espacioMd),
+              CfInputText(
+                key: DialogoCambioEstado.claveReferencia,
+                label: 'Referencia de la transferencia',
+                controller: _referencia,
+                enabled: !_enviando,
+                maxLength: 40,
+                prefixIcon: Icons.tag_rounded,
+                validator: ValidacionesPagos.referencia,
+                errorText: _errores['pagoSaldo.referencia'],
+              ),
+            ],
+          ],
+        ],
       ),
     );
   }

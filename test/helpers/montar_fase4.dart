@@ -10,6 +10,7 @@ import 'api_falsa.dart';
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
 import 'envolver.dart';
+import 'pagos_falso.dart';
 import 'pedidos_falso.dart';
 import 'precios_falso.dart';
 import 'sesion_falsa.dart';
@@ -33,6 +34,7 @@ Future<ProviderContainer> montarFase4(
   RepositorioSolicitudesFalso? solicitudes,
   RepositorioPedidosFalso? pedidos,
   RepositorioCotizacionesFalso? cotizaciones,
+  RepositorioPagosFalso? pagos,
   AbridorFalso? abridor,
   double ancho = 1280,
   double alto = 2600,
@@ -50,6 +52,7 @@ Future<ProviderContainer> montarFase4(
         ...cotizacionesSimuladas(cotizaciones),
         ...solicitudesSimuladas(solicitudes),
         ...pedidosSimulados(pedidos),
+        ...pagosSimulados(pagos),
         abridorEnlacesProvider.overrideWithValue(abridor ?? AbridorFalso()),
       ],
       child: const CreaFacilAdminApp(),

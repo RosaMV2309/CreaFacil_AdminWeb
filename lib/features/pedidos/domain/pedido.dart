@@ -2,6 +2,7 @@ import '../../../core/fechas/dia.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
 import '../../cotizaciones/domain/cotizacion.dart';
+import '../../pagos/domain/resumen_pagos.dart';
 import 'estado_pedido.dart';
 
 export 'estado_pedido.dart';
@@ -50,6 +51,10 @@ class PedidoResumen {
     this.cotizacionId,
     this.solicitudId,
     this.entregadoEn,
+    this.pagos,
+    this.ocupaAgenda = false,
+    this.anticipoVenceEn,
+    this.anticipoVencido = false,
   });
 
   final String id;
@@ -67,6 +72,17 @@ class PedidoResumen {
   final DateTime? entregadoEn;
   final DateTime creadoEn;
   final DateTime actualizadoEn;
+
+  /// Pagos (v1.1): montos exactos del servidor (`null` si la API aún no
+  /// los envía).
+  final ResumenPagos? pagos;
+
+  /// RN-06 (propuesta): ocupa la agenda con el anticipo confirmado.
+  final bool ocupaAgenda;
+  final DateTime? anticipoVenceEn;
+
+  /// Solo informativo: no cancela nada.
+  final bool anticipoVencido;
 
   String get nombreServicio => servicio?.nombre ?? 'Sin servicio';
 }
@@ -127,9 +143,14 @@ class PedidoDetalle extends PedidoResumen {
     super.cotizacionId,
     super.solicitudId,
     super.entregadoEn,
+    super.pagos,
+    super.ocupaAgenda,
+    super.anticipoVenceEn,
+    super.anticipoVencido,
     this.notas,
     this.cotizacion,
     this.solicitud,
+    this.avisoPagos = const [],
   });
 
   /// Notas internas (el cliente no las ve).
@@ -137,6 +158,10 @@ class PedidoDetalle extends PedidoResumen {
   final List<CambioPedido> historial;
   final CotizacionDetalle? cotizacion;
   final SolicitudDelPedido? solicitud;
+
+  /// Solo en la respuesta del cambio a ENTREGADO: avisos informativos de
+  /// pagos (no bloquean, como RN-04).
+  final List<String> avisoPagos;
 }
 
 /// Cuerpo de `POST /admin/pedidos` [RF-12].
@@ -176,14 +201,26 @@ class DatosNuevoPedido {
 
 /// Cuerpo de `PATCH /admin/pedidos/:id/estado` [RF-13].
 class DatosCambioEstado {
-  const DatosCambioEstado({required this.estado, this.comentario});
+  const DatosCambioEstado({
+    required this.estado,
+    this.comentario,
+    this.pagoSaldo,
+  });
 
   final EstadoPedido estado;
   final String? comentario;
 
+  /// Pago final al entregar (solo con ENTREGADO).
+  final DatosPagoSaldo? pagoSaldo;
+
   Map<String, Object?> aJson() {
     final c = comentario?.trim() ?? '';
-    return {'estado': estado.api, if (c.isNotEmpty) 'comentario': c};
+    return {
+      'estado': estado.api,
+      if (c.isNotEmpty) 'comentario': c,
+      if (estado == EstadoPedido.entregado && pagoSaldo != null)
+        'pagoSaldo': pagoSaldo!.aJson(),
+    };
   }
 }
 

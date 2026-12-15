@@ -7,6 +7,7 @@ import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
 import '../../cotizaciones/data/cotizaciones_repository_impl.dart';
 import '../../cotizaciones/domain/cotizacion.dart';
+import '../../pagos/data/pagos_repository_impl.dart';
 import '../domain/pedido.dart';
 
 /// Conversión del JSON de los pedidos (4.2).
@@ -36,6 +37,8 @@ abstract final class PedidosModelos {
   static PedidoDetalle detalle(Object? json, {bool completo = true}) {
     final m = LectorJson.mapa(json);
     final solicitud = completo ? LectorJson.mapaOpcional(m['solicitud']) : null;
+    final pagos = m['pagos'];
+    final avisos = m['avisoPagos'];
     return PedidoDetalle(
       id: LectorJson.texto(m, 'id'),
       estado: EstadoPedido.desdeApi(m['estado']),
@@ -50,6 +53,11 @@ abstract final class PedidosModelos {
       entregadoEn: LectorJson.instanteOpcional(m, 'entregadoEn'),
       creadoEn: LectorJson.instante(m, 'creadoEn'),
       actualizadoEn: LectorJson.instante(m, 'actualizadoEn'),
+      pagos: pagos == null ? null : PagosModelos.resumen(pagos),
+      ocupaAgenda: m['ocupaAgenda'] == true,
+      anticipoVenceEn: LectorJson.instanteOpcional(m, 'anticipoVenceEn'),
+      anticipoVencido: m['anticipoVencido'] == true,
+      avisoPagos: avisos is List ? [for (final a in avisos) '$a'] : const [],
       notas: completo ? LectorJson.textoOpcional(m, 'notas') : null,
       historial: completo
           ? [for (final c in LectorJson.lista(m, 'historial')) _cambio(c)]

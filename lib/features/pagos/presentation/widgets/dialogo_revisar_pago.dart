@@ -1,0 +1,318 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/design_system/cf_components.dart';
+import '../../../../core/fechas/dia.dart';
+import '../../../../core/network/red.dart';
+import '../../../catalogo/presentation/widgets/comunes_catalogo.dart';
+import '../../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
+import '../../../cotizaciones/presentation/widgets/desglose_cotizacion.dart';
+import '../../../pedidos/presentation/widgets/comunes_pedidos.dart';
+import '../../domain/pago.dart';
+import '../pagos_providers.dart';
+import 'comunes_pagos.dart';
+
+/// Revisión de un pago de la bandeja: comprobante (enlace temporal), datos y
+/// «Confirmar» o «Rechazar» con motivo obligatorio. Un 409 cierra el
+/// diálogo y la bandeja se recarga.
+class DialogoRevisarPago extends ConsumerStatefulWidget {
+  const DialogoRevisarPago({required this.pago, super.key});
+
+  final PagoBandeja pago;
+
+  static const claveConfirmar = ValueKey('revisar-confirmar');
+  static const claveRechazar = ValueKey('revisar-rechazar');
+  static const claveEnviarRechazo = ValueKey('revisar-enviar-rechazo');
+  static const claveMotivo = ValueKey('revisar-motivo');
+  static const claveCerrar = ValueKey('revisar-cerrar');
+  static const claveError = ValueKey('revisar-error');
+  static const claveComprobante = ValueKey('revisar-comprobante');
+  static const claveRecargar = ValueKey('revisar-recargar-comprobante');
+  static const claveCaducado = ValueKey('revisar-comprobante-caducado');
+
+  static Future<ResultadoAccion<PagoBandeja>?> abrir(
+    BuildContext context,
+    PagoBandeja pago,
+  ) => CfDialog.mostrar<ResultadoAccion<PagoBandeja>>(
+    context,
+    builder: (_) => DialogoRevisarPago(pago: pago),
+  );
+
+  @override
+  ConsumerState<DialogoRevisarPago> createState() => _DialogoRevisarPagoState();
+}
+
+class _DialogoRevisarPagoState extends ConsumerState<DialogoRevisarPago> {
+  final _formulario = GlobalKey<FormState>();
+  final _motivo = TextEditingController();
+  bool _rechazando = false;
+  bool _enviando = false;
+  String? _errorMotivo;
+  String? _error;
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar({required bool confirmar}) async {
+    if (_enviando) {
+      return;
+    }
+    if (!confirmar && !(_formulario.currentState?.validate() ?? false)) {
+      return;
+    }
+    setState(() {
+      _enviando = true;
+      _error = null;
+      _errorMotivo = null;
+    });
+    final repo = ref.read(pagosRepositoryProvider);
+    try {
+      final r = confirmar
+          ? await repo.confirmar(widget.pago.id)
+          : await repo.rechazar(widget.pago.id, _motivo.text);
+      if (mounted) {
+        Navigator.of(context).pop(AccionRealizada(r));
+      }
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      final r = repartirError<PagoBandeja>(error, const {'motivo'});
+      if (r.rechazo != null) {
+        Navigator.of(context).pop(r.rechazo);
+        return;
+      }
+      setState(() {
+        _enviando = false;
+        _errorMotivo = r.porCampo['motivo'];
+        _error = r.aviso;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = CfTokens.of(context);
+    final p = widget.pago;
+    final separacion = SizedBox(height: tokens.espacioMd);
+    return CfDialog(
+      titulo: 'Pago · ${descripcionPago(p)}',
+      subtitulo: '${p.cliente.nombre} · ${p.monto.formateado}',
+      anchoMaximo: 640,
+      cerrable: !_enviando,
+      acciones: [
+        CfButton(
+          key: DialogoRevisarPago.claveCerrar,
+          label: _rechazando ? 'Volver' : 'Cerrar',
+          variant: CfButtonVariant.text,
+          onPressed: _enviando
+              ? null
+              : () => _rechazando
+                    ? setState(() => _rechazando = false)
+                    : Navigator.of(context).pop(),
+        ),
+        if (p.porRevisar && !_rechazando) ...[
+          CfButton(
+            key: DialogoRevisarPago.claveRechazar,
+            label: 'Rechazar',
+            icon: Icons.close_rounded,
+            variant: CfButtonVariant.danger,
+            onPressed: _enviando
+                ? null
+                : () => setState(() => _rechazando = true),
+          ),
+          CfButton(
+            key: DialogoRevisarPago.claveConfirmar,
+            label: 'Confirmar',
+            icon: Icons.check_rounded,
+            loading: _enviando,
+            onPressed: () => _enviar(confirmar: true),
+          ),
+        ],
+        if (_rechazando)
+          CfButton(
+            key: DialogoRevisarPago.claveEnviarRechazo,
+            label: 'Rechazar el pago',
+            icon: Icons.close_rounded,
+            variant: CfButtonVariant.danger,
+            loading: _enviando,
+            onPressed: () => _enviar(confirmar: false),
+          ),
+      ],
+      child: Form(
+        key: _formulario,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_error != null) ...[
+              CfMessage(
+                key: DialogoRevisarPago.claveError,
+                title: 'No se pudo completar',
+                text: _error!,
+                severity: CfMessageSeverity.error,
+              ),
+              separacion,
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: etiquetaEstadoPago(p.estado),
+            ),
+            separacion,
+            DatosTarjeta(
+              filas: [
+                ('Cliente', '${p.cliente.nombre} (${p.cliente.email})'),
+                ('Pedido', 'Precio acordado ${p.precioAcordado.formateado}'),
+                ('Estado del pedido', p.estadoPedido.etiqueta),
+                ('Tipo', p.tipo.etiqueta),
+                ('Método', p.metodo.etiqueta),
+                ('Monto', p.monto.formateado),
+                ('Referencia', p.referencia ?? '—'),
+                ('Fecha del pago', Dia.formato(p.fechaPago)),
+                ('Registrado', FormatoCotizacion.fecha(p.creadoEn)),
+                ('Registrado por', p.registradoPor.nombre),
+                if (p.revisadoPor != null)
+                  (
+                    'Revisado por',
+                    '${p.revisadoPor!.nombre}'
+                        '${p.revisadoEn == null ? '' : ' · ${FormatoCotizacion.fecha(p.revisadoEn!)}'}',
+                  ),
+                if (p.motivoRechazo != null)
+                  ('Motivo del rechazo', p.motivoRechazo!),
+                if (p.comentario != null) ('Comentario interno', p.comentario!),
+              ],
+            ),
+            if (p.tieneComprobante) ...[
+              separacion,
+              ComprobantePago(pagoId: p.id),
+            ],
+            if (_rechazando) ...[
+              separacion,
+              const CfMessage(
+                text:
+                    'El cliente verá el motivo y podrá enviar otro '
+                    'comprobante. La referencia y el archivo quedan libres.',
+              ),
+              separacion,
+              CfTextarea(
+                key: DialogoRevisarPago.claveMotivo,
+                label: 'Motivo del rechazo',
+                controller: _motivo,
+                enabled: !_enviando,
+                minLines: 2,
+                maxLength: ValidacionesPagos.maximoMotivo,
+                validator: ValidacionesPagos.motivo,
+                errorText: _errorMotivo,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Imagen del comprobante con su enlace temporal: si caducó o no carga, se
+/// pide otro con «Recargar imagen».
+class ComprobantePago extends ConsumerWidget {
+  const ComprobantePago({required this.pagoId, super.key});
+
+  final String pagoId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = CfTokens.of(context);
+    final textos = Theme.of(context).textTheme;
+    final estado = ref.watch(comprobanteProvider(pagoId));
+    final enlace = estado.value;
+    final ahora = ref.read(relojProvider)();
+    final caducado =
+        enlace?.caducaEn != null && !enlace!.caducaEn!.isAfter(ahora);
+
+    final Widget contenido;
+    if (estado.isLoading) {
+      contenido = const Center(
+        child: CfSpinner(label: 'Cargando comprobante…'),
+      );
+    } else if (estado.hasError || enlace?.url == null) {
+      final error = estado.error;
+      contenido = CfMessage(
+        title: 'Comprobante no disponible',
+        text: error is ApiException
+            ? error.mensaje
+            : 'No se pudo obtener el enlace del comprobante.',
+        severity: CfMessageSeverity.error,
+      );
+    } else if (caducado) {
+      contenido = const CfMessage(
+        key: DialogoRevisarPago.claveCaducado,
+        text: 'El enlace del comprobante caducó. Pulsa «Recargar imagen».',
+        severity: CfMessageSeverity.warning,
+      );
+    } else {
+      contenido = ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: AspectRatio(
+          aspectRatio: 4 / 3,
+          child: CfMiniatura(
+            url: enlace!.url,
+            descripcion: 'Comprobante del pago',
+            radio: tokens.radioMd,
+          ),
+        ),
+      );
+    }
+
+    return CfCard(
+      key: DialogoRevisarPago.claveComprobante,
+      title: 'Comprobante',
+      subtitle: 'Archivo privado: el enlace es temporal.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          contenido,
+          SizedBox(height: tokens.espacioSm),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: tokens.espacioSm,
+            children: [
+              if (enlace?.caducaEn != null && !caducado)
+                Text(
+                  'El enlace caduca: ${FormatoCotizacion.fecha(enlace!.caducaEn!)}',
+                  style: textos.bodySmall,
+                ),
+              CfButton(
+                key: DialogoRevisarPago.claveRecargar,
+                label: 'Recargar imagen',
+                icon: Icons.refresh_rounded,
+                variant: CfButtonVariant.text,
+                onPressed: estado.isLoading
+                    ? null
+                    : () => ref.invalidate(comprobanteProvider(pagoId)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso de la bandeja tras una revisión.
+AvisoCatalogo avisoRevision(ResultadoAccion<PagoBandeja> r) => switch (r) {
+  AccionRealizada(:final valor) => AvisoCatalogo(
+    valor.estado == EstadoPago.confirmado
+        ? 'El pago quedó confirmado.'
+        : 'El pago quedó rechazado; el cliente verá el motivo.',
+    titulo: 'Pago revisado',
+  ),
+  AccionRechazada(:final mensaje) => AvisoCatalogo(
+    '$mensaje Se actualizó la bandeja.',
+    titulo: 'No se pudo completar',
+    severidad: CfMessageSeverity.error,
+  ),
+};

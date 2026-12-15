@@ -56,6 +56,8 @@ class AdminShell extends StatelessWidget {
           NavigationRail(
             key: claveRiel,
             extended: extendido,
+            // Con muchas secciones y poca altura, el riel se desplaza.
+            scrollable: true,
             minWidth: 96,
             minExtendedWidth: 264,
             labelType: extendido

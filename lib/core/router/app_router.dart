@@ -9,6 +9,7 @@ import '../../features/cotizaciones/presentation/cotizacion_detalle_page.dart';
 import '../../features/cotizaciones/presentation/cotizaciones_page.dart';
 import '../../features/dev/presentation/componentes_page.dart';
 import '../../features/inicio/presentation/inicio_page.dart';
+import '../../features/pagos/presentation/pagos_page.dart';
 import '../../features/panel/presentation/admin_shell.dart';
 import '../../features/panel/presentation/seccion_pendiente_page.dart';
 import '../../features/panel/presentation/secciones_panel.dart';
@@ -131,6 +132,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: Rutas.pagos,
+            pageBuilder: (context, state) =>
+                NoTransitionPage(key: state.pageKey, child: const PagosPage()),
           ),
           for (final seccion in SeccionesPanel.pendientes)
             GoRoute(

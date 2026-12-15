@@ -27,6 +27,9 @@ abstract final class Rutas {
   /// Detalle de un pedido: `/pedidos/<id>` (Fase 4).
   static String pedido(String id) => '$pedidos/$id';
 
+  /// Pagos: bandeja de comprobantes y configuración (v1.1).
+  static const pagos = '/pagos';
+
   /// Agenda (Fase 5).
   static const agenda = '/agenda';
 

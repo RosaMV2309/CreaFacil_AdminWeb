@@ -384,6 +384,45 @@ Arquitectura: `features/solicitudes/` y `features/pedidos/` (`data` / `domain` /
 utilidades comunes en `core/datos`, `core/enlaces` y `core/fechas`. Pruebas con los repositorios simulados
 `test/helpers/solicitudes_falso.dart` y `test/helpers/pedidos_falso.dart`.
 
+## Pagos (borrador DERCAS v1.1 · 4.6 - RN-02, RN-05, RF-13, RNF-01, RNF-05)
+
+Depende del **Backend PR #20** (pagos, con migración: tras integrarlo, `npm run db:deploy`). El sistema **no cobra**:
+solo registra y verifica pagos hechos fuera de la app (transferencia o efectivo). **Ningún monto se calcula en el panel**:
+el anticipo, el saldo, el total pagado y los estados los da el servidor; aquí solo se formatean.
+
+### Sección «Pagos» (menú lateral, ruta `/pagos`)
+
+- **Por revisar** (`GET /admin/pagos?estado&tipo&pagina&porPagina`): tabla con fecha del pago, cliente, pedido, tipo,
+  método, monto, referencia y estado; filtros por estado (por defecto «Por revisar») y tipo; paginación de 20.
+  «Revisar» abre el pago con su **comprobante** (enlace temporal de `GET /admin/pagos/:id/comprobante`; si caducó o no
+  carga, «Recargar imagen» pide otro), los datos y los botones «Confirmar» (`PATCH …/confirmar`) y «Rechazar»
+  (`PATCH …/rechazar`, motivo obligatorio de 5 a 500 caracteres). Un 409 (el pago ya no está por revisar) cierra el
+  diálogo, muestra el mensaje del servidor y recarga la bandeja. «Ver pedido» abre su detalle.
+- **Configuración** (`GET/PUT /admin/configuracion-pagos`): banco (Banco Pichincha por defecto), tipo de cuenta,
+  número (6–20 dígitos), titular, cédula del titular (dígito verificador módulo 10 comprobado también en el panel con
+  `esCedulaValida`, función pura; el servidor manda), porcentaje del anticipo (1–100, 50 por defecto), plazo en horas
+  (vacío = sin plazo; solo avisa) y política de devolución. Aviso fijo: «Estos datos se guardan en la base de datos y
+  solo los ve el cliente con un pago pendiente. Nunca se publican.». Antes de guardar se pide confirmación indicando que
+  el porcentaje nuevo **no cambia los pedidos ya creados** (RN-02). Los 400 se muestran en su campo.
+
+### Detalle del pedido (`/pedidos/:id`): tarjeta «Pagos»
+
+`GET /admin/pedidos/:id/pago`: anticipo (con su porcentaje), saldo y total pagado con su estado (CfTag), «Ocupa agenda»
+sí/no (RN-06 propuesta: con el anticipo confirmado), fecha de vencimiento del plazo y aviso **solo informativo** si
+`anticipoVencido`, lista de pagos (quién registró y revisó, referencia, motivo de rechazo y nota interna) y los botones
+«Registrar efectivo» y «Registrar transferencia» (`POST /admin/pedidos/:id/pagos/efectivo|transferencia`). El monto es el
+**pendiente exacto** que da el servidor y no se edita; se piden la fecha (no futura ni de hace más de un año), la
+referencia (transferencia) y un comentario interno opcional. Un 400 en `monto` se muestra en el diálogo; un 409 lo cierra
+y recarga.
+
+### Entregar con el pago final
+
+En el diálogo de «Marcar entregado», si el saldo sigue pendiente, la sección opcional «Registrar el pago final ahora»
+(método, fecha y referencia si es transferencia) envía `pagoSaldo` en `PATCH /admin/pedidos/:id/estado`. Los
+`avisoPagos` de la respuesta (anticipo sin confirmar, saldo pendiente) se muestran como `CfMessage` informativo: **no
+bloquean** la entrega (como RN-04).
+
+Las pruebas usan solo datos ficticios (cuenta `0000000000`, cédula `1700000001`, titular «[newman] …»).
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`
