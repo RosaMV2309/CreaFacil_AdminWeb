@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'agenda_falso.dart';
 import 'api_falsa.dart';
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
@@ -35,6 +36,7 @@ Future<ProviderContainer> montarFase4(
   RepositorioPedidosFalso? pedidos,
   RepositorioCotizacionesFalso? cotizaciones,
   RepositorioPagosFalso? pagos,
+  RepositorioAgendaFalso? agenda,
   AbridorFalso? abridor,
   double ancho = 1280,
   double alto = 2600,
@@ -53,6 +55,7 @@ Future<ProviderContainer> montarFase4(
         ...solicitudesSimuladas(solicitudes),
         ...pedidosSimulados(pedidos),
         ...pagosSimulados(pagos),
+        ...agendaSimulada(agenda),
         abridorEnlacesProvider.overrideWithValue(abridor ?? AbridorFalso()),
       ],
       child: const CreaFacilAdminApp(),

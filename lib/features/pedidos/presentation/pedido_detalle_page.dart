@@ -7,6 +7,8 @@ import '../../../core/fechas/dia.dart';
 import '../../../core/network/red.dart';
 import '../../../core/router/rutas.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../agenda/domain/agenda.dart';
+import '../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../catalogo/presentation/widgets/comunes_catalogo.dart';
 import '../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
 import '../../cotizaciones/presentation/widgets/desglose_cotizacion.dart';
@@ -22,9 +24,14 @@ import 'widgets/dialogo_editar_pedido.dart';
 /// precio acordado (no editable), fechas, notas, historial, desglose y
 /// solicitud. Solo ofrece las transiciones válidas del estado actual.
 class PedidoDetallePage extends ConsumerStatefulWidget {
-  const PedidoDetallePage({required this.id, super.key});
+  const PedidoDetallePage({required this.id, this.avisoAgenda, super.key});
 
   final String id;
+
+  /// `avisoAgenda` de la conversión en pedido (llega por la navegación).
+  final AvisoAgenda? avisoAgenda;
+
+  static const claveAvisoAgenda = ValueKey('pedido-aviso-agenda');
 
   static const claveVolver = ValueKey('pedido-volver');
   static const claveAviso = ValueKey('pedido-aviso');
@@ -53,6 +60,9 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
   /// `avisoPagos` de la respuesta del cambio a ENTREGADO (informativos).
   List<String> _avisosPagos = const [];
 
+  /// Cruces de agenda de la última respuesta (RN-04: solo aviso).
+  late AvisoAgenda? _avisoAgenda = widget.avisoAgenda;
+
   void _mostrarResultado(
     ResultadoAccion<PedidoDetalle>? resultado,
     String titulo,
@@ -67,6 +77,10 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
       _avisosPagos = switch (resultado) {
         AccionRealizada(:final valor) => valor.avisoPagos,
         AccionRechazada() => const [],
+      };
+      _avisoAgenda = switch (resultado) {
+        AccionRealizada(:final valor) => valor.avisoAgenda,
+        AccionRechazada() => null,
       };
       _aviso = switch (resultado) {
         AccionRealizada(:final valor) => AvisoCatalogo(
@@ -144,6 +158,14 @@ class _PedidoDetallePageState extends ConsumerState<PedidoDetallePage> {
           _aviso!.mostrar(
             key: PedidoDetallePage.claveAviso,
             onClose: () => setState(() => _aviso = null),
+          ),
+          SizedBox(height: tokens.espacioLg),
+        ],
+        if (_avisoAgenda case final aviso? when aviso.tieneCruces) ...[
+          AvisoAgendaMensaje(
+            key: PedidoDetallePage.claveAvisoAgenda,
+            aviso: aviso,
+            onClose: () => setState(() => _avisoAgenda = null),
           ),
           SizedBox(height: tokens.espacioLg),
         ],

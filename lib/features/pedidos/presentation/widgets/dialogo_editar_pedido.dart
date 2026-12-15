@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
+import '../../../agenda/domain/agenda.dart';
+import '../../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../domain/pedido.dart';
 import '../pedidos_providers.dart';
 import 'comunes_pedidos.dart';
@@ -60,6 +62,9 @@ class _DialogoEditarPedidoState extends ConsumerState<DialogoEditarPedido> {
   bool _enviando = false;
   Map<String, String> _errores = const {};
   String? _error;
+
+  /// Último aviso de `/agenda/comprobar` (RF-17); no bloquea (RN-04).
+  AvisoAgenda? _avisoAgenda;
 
   @override
   void dispose() {
@@ -161,7 +166,9 @@ class _DialogoEditarPedidoState extends ConsumerState<DialogoEditarPedido> {
         ),
         CfButton(
           key: DialogoEditarPedido.claveGuardar,
-          label: 'Guardar cambios',
+          label: _avisoAgenda?.hayConflicto ?? false
+              ? 'Guardar igualmente'
+              : 'Guardar cambios',
           icon: Icons.save_outlined,
           loading: _enviando,
           onPressed: _guardar,
@@ -224,6 +231,14 @@ class _DialogoEditarPedidoState extends ConsumerState<DialogoEditarPedido> {
                   hoy: _hoy,
                 ),
               ),
+            ),
+            ComprobacionAgenda(
+              inicio: _inicio,
+              entrega: _entrega,
+              pedidoIdExcluir: p.id,
+              // Con las fechas guardadas no se vuelve a comprobar.
+              omitir: (p.fechaInicio, p.fechaEntregaPrevista),
+              onAviso: (a) => setState(() => _avisoAgenda = a),
             ),
             espacio,
             CfInputText(

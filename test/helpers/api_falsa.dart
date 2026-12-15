@@ -8,6 +8,7 @@ import 'package:creafacil_admin/features/estado_api/presentation/estado_api_prov
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart';
 
+import 'agenda_falso.dart';
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
 import 'pagos_falso.dart';
@@ -114,4 +115,6 @@ List<Override> apiConectada() => [
   ...pedidosSimulados(),
   // Los pagos, en memoria (sin red ni datos reales).
   ...pagosSimulados(),
+  // La agenda, vacía y en memoria (sin red).
+  ...agendaSimulada(),
 ];

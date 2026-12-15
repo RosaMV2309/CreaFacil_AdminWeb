@@ -1,4 +1,5 @@
 import 'package:creafacil_admin/core/network/red.dart';
+import 'package:creafacil_admin/features/agenda/domain/agenda.dart';
 import 'package:creafacil_admin/features/catalogo/domain/entidades_catalogo.dart';
 import 'package:creafacil_admin/features/catalogo/domain/precio.dart';
 import 'package:creafacil_admin/features/pagos/domain/pago.dart';
@@ -89,6 +90,7 @@ PagoBandeja bandejaPrueba({
   String? referencia = 'ABC123',
   bool comprobante = true,
   String? motivo,
+  AvisoAgenda? avisoAgenda,
 }) {
   final g = pagoPrueba(
     id: id,
@@ -114,6 +116,7 @@ PagoBandeja bandejaPrueba({
     revisadoEn: g.revisadoEn,
     motivoRechazo: g.motivoRechazo,
     pedidoId: pedidoId,
+    avisoAgenda: avisoAgenda,
     estadoPedido: EstadoPedido.pendiente,
     precioAcordado: _p('38.63'),
     cliente: ClienteContacto(
@@ -167,6 +170,9 @@ class RepositorioPagosFalso implements PagosRepository {
   ApiException? errorListar;
   ApiException? errorRegistrar;
   ApiException? errorComprobante;
+
+  /// `avisoAgenda` al registrar o confirmar un ANTICIPO (5.2).
+  AvisoAgenda? avisoAgenda;
 
   /// Simula que otra sesión revisó el pago antes (→ 409).
   EstadoPago? estadoAntesDeRevisar;
@@ -243,6 +249,7 @@ class RepositorioPagosFalso implements PagosRepository {
         total: datos.monto.textoApi,
       ),
       ocupaAgenda: anticipo || actual.ocupaAgenda,
+      avisoAgenda: anticipo ? avisoAgenda : null,
       anticipoVencido: false,
       cliente: actual.cliente,
       pagos: [
@@ -308,6 +315,10 @@ class RepositorioPagosFalso implements PagosRepository {
       pedidoId: actual.pedidoId,
       estado: nuevo,
       motivo: motivo,
+      avisoAgenda:
+          nuevo == EstadoPago.confirmado && actual.tipo == TipoPago.anticipo
+          ? avisoAgenda
+          : null,
     );
     bandeja[i] = r;
     return Future.value(r);

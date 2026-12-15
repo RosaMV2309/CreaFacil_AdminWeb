@@ -1,4 +1,5 @@
 import '../../../core/fechas/dia.dart';
+import '../../agenda/domain/agenda.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
 import '../../pedidos/domain/pedido.dart';
@@ -79,9 +80,14 @@ class PagoBandeja extends Pago {
     super.revisadoEn,
     super.comentario,
     super.revisadoPor,
+    this.avisoAgenda,
   });
 
   final String pedidoId;
+
+  /// Al confirmar un ANTICIPO: cruces de agenda del pedido (RN-04, no
+  /// bloquea). `null` en el resto de casos.
+  final AvisoAgenda? avisoAgenda;
   final EstadoPedido estadoPedido;
   final Precio precioAcordado;
   final ClienteContacto cliente;
@@ -101,9 +107,14 @@ class PagoPedido {
     this.plazoAnticipoHoras,
     this.anticipoVenceEn,
     this.politicaDevolucion,
+    this.avisoAgenda,
   });
 
   final String pedidoId;
+
+  /// Al registrar un ANTICIPO: cruces de agenda del pedido (RN-04, no
+  /// bloquea). `null` en el resto de casos.
+  final AvisoAgenda? avisoAgenda;
   final EstadoPedido estadoPedido;
   final Precio precioAcordado;
   final ResumenPagos resumen;

@@ -6,6 +6,8 @@ import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
 import '../../../../core/router/rutas.dart';
+import '../../../agenda/domain/agenda.dart';
+import '../../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../../cotizaciones/domain/cotizacion.dart';
 import '../../domain/pedido.dart';
 import '../pedidos_providers.dart';
@@ -59,7 +61,9 @@ class DialogoConvertirPedido extends ConsumerStatefulWidget {
     switch (r) {
       case AccionRealizada(:final valor):
         recargarTrasConvertir(ref);
-        GoRouter.of(context).go(Rutas.pedido(valor.id));
+        // El detalle muestra el avisoAgenda de la respuesta (RN-04).
+        GoRouter.of(context)
+            .go(Rutas.pedido(valor.id), extra: valor.avisoAgenda);
         return null;
       case AccionRechazada(:final mensaje):
         return mensaje;
@@ -91,6 +95,9 @@ class _DialogoConvertirPedidoState
   bool _enviando = false;
   Map<String, String> _errores = const {};
   String? _error;
+
+  /// Último aviso de `/agenda/comprobar` (RF-17); no bloquea (RN-04).
+  AvisoAgenda? _avisoAgenda;
 
   @override
   void dispose() {
@@ -170,7 +177,9 @@ class _DialogoConvertirPedidoState
         ),
         CfButton(
           key: DialogoConvertirPedido.claveConfirmar,
-          label: 'Crear pedido',
+          label: _avisoAgenda?.hayConflicto ?? false
+              ? 'Registrar igualmente'
+              : 'Crear pedido',
           icon: Icons.assignment_turned_in_outlined,
           loading: _enviando,
           onPressed: _confirmar,
@@ -251,6 +260,11 @@ class _DialogoConvertirPedidoState
                       inicio: Dia.leer(_inicio.text),
                       hoy: _hoy,
                     ),
+            ),
+            ComprobacionAgenda(
+              inicio: _inicio,
+              entrega: _entrega,
+              onAviso: (a) => setState(() => _avisoAgenda = a),
             ),
             espacio,
             CfInputText(

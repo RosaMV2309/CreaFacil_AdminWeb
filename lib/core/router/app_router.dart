@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/agenda/domain/agenda.dart';
+import '../../features/agenda/presentation/agenda_page.dart';
 import '../../features/autenticacion/presentation/acceso_page.dart';
 import '../../features/autenticacion/presentation/autenticacion_providers.dart';
 import '../../features/catalogo/presentation/catalogo_page.dart';
@@ -128,7 +130,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: ':id',
                 pageBuilder: (context, state) => NoTransitionPage(
                   key: state.pageKey,
-                  child: PedidoDetallePage(id: state.pathParameters['id']!),
+                  child: PedidoDetallePage(
+                    id: state.pathParameters['id']!,
+                    // Aviso de cruces tras convertir en pedido (RN-04).
+                    avisoAgenda: state.extra is AvisoAgenda
+                        ? state.extra! as AvisoAgenda
+                        : null,
+                  ),
                 ),
               ),
             ],
@@ -137,6 +145,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: Rutas.pagos,
             pageBuilder: (context, state) =>
                 NoTransitionPage(key: state.pageKey, child: const PagosPage()),
+          ),
+          GoRoute(
+            path: Rutas.agenda,
+            pageBuilder: (context, state) =>
+                NoTransitionPage(key: state.pageKey, child: const AgendaPage()),
           ),
           for (final seccion in SeccionesPanel.pendientes)
             GoRoute(

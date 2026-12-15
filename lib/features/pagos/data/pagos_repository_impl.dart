@@ -1,6 +1,7 @@
 import '../../../core/datos/lector_json.dart';
 import '../../../core/fechas/dia.dart';
 import '../../../core/network/red.dart';
+import '../../agenda/data/agenda_repository_impl.dart';
 import '../../catalogo/data/catalogo_modelos.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
@@ -79,6 +80,7 @@ abstract final class PagosModelos {
       estadoPedido: EstadoPedido.desdeApi(pedido['estado']),
       precioAcordado: Precio.desdeApi(pedido['precioAcordado']),
       cliente: PedidosModelos.cliente(m['cliente']),
+      avisoAgenda: AgendaModelos.avisoOpcional(m['avisoAgenda']),
     );
   }
 
@@ -97,6 +99,7 @@ abstract final class PagosModelos {
       politicaDevolucion: LectorJson.textoOpcional(m, 'politicaDevolucion'),
       cliente: PedidosModelos.cliente(m['cliente']),
       pagos: [for (final p in LectorJson.lista(m, 'pagosRegistrados')) pago(p)],
+      avisoAgenda: AgendaModelos.avisoOpcional(m['avisoAgenda']),
     );
   }
 

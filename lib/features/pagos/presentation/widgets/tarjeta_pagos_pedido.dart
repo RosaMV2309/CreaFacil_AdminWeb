@@ -5,6 +5,8 @@ import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../agenda/domain/agenda.dart';
+import '../../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../../catalogo/presentation/widgets/comunes_catalogo.dart';
 import '../../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
 import '../../../pedidos/presentation/widgets/comunes_pedidos.dart';
@@ -31,6 +33,7 @@ class TarjetaPagosPedido extends ConsumerStatefulWidget {
   static const claveEfectivo = ValueKey('pagos-registrar-efectivo');
   static const claveTransferencia = ValueKey('pagos-registrar-transferencia');
   static const claveAviso = ValueKey('pagos-aviso');
+  static const claveAvisoAgenda = ValueKey('pagos-aviso-agenda');
   static const claveLista = ValueKey('pagos-lista');
 
   static ValueKey<String> clavePago(String id) => ValueKey('pago-$id');
@@ -46,13 +49,23 @@ class TarjetaPagosPedido extends ConsumerStatefulWidget {
 class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
   AvisoCatalogo? _aviso;
 
+  /// Cruces de agenda al registrar un anticipo (RN-04: solo aviso).
+  AvisoAgenda? _avisoAgenda;
+
   Future<void> _registrar(PagoPedido pago, MetodoPago metodo) async {
-    setState(() => _aviso = null);
+    setState(() {
+      _aviso = null;
+      _avisoAgenda = null;
+    });
     final r = await DialogoRegistrarPago.abrir(context, pago, metodo);
     if (r == null || !mounted) {
       return;
     }
     recargarPagos(ref, pedidoId: widget.pedidoId);
+    _avisoAgenda = switch (r) {
+      AccionRealizada(:final valor) => valor.avisoAgenda,
+      AccionRechazada() => null,
+    };
     setState(
       () => _aviso = switch (r) {
         AccionRealizada() => AvisoCatalogo(
@@ -139,6 +152,14 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
           _aviso!.mostrar(
             key: TarjetaPagosPedido.claveAviso,
             onClose: () => setState(() => _aviso = null),
+          ),
+          SizedBox(height: tokens.espacioMd),
+        ],
+        if (_avisoAgenda case final aviso? when aviso.tieneCruces) ...[
+          AvisoAgendaMensaje(
+            key: TarjetaPagosPedido.claveAvisoAgenda,
+            aviso: aviso,
+            onClose: () => setState(() => _avisoAgenda = null),
           ),
           SizedBox(height: tokens.espacioMd),
         ],
