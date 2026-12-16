@@ -1,5 +1,6 @@
 import 'package:creafacil_admin/core/fechas/dia.dart';
 import 'package:creafacil_admin/core/network/red.dart';
+import 'package:creafacil_admin/features/agenda/domain/agenda.dart';
 import 'package:creafacil_admin/features/catalogo/domain/entidades_catalogo.dart';
 import 'package:creafacil_admin/features/catalogo/domain/precio.dart';
 import 'package:creafacil_admin/features/cotizaciones/domain/cotizacion.dart';
@@ -100,6 +101,9 @@ class RepositorioPedidosFalso implements PedidosRepository {
 
   /// `avisoPagos` que devuelve el cambio a ENTREGADO.
   List<String> avisoPagos = const [];
+
+  /// `avisoAgenda` que devuelven crear y editar (5.2).
+  AvisoAgenda? avisoAgenda;
   ApiException? errorCambiar;
   final llamadas = <String>[];
   final cuerpos = <Map<String, Object?>>[];
@@ -182,6 +186,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
       cotizacion: c,
     );
     pedidos.add(nuevo);
+    final respuesta = _con(nuevo, avisoAgenda: avisoAgenda);
     if (repo != null && c != null) {
       final i = repo.cotizaciones.indexOf(c);
       repo.cotizaciones[i] = RepositorioCotizacionesFalso.copia(
@@ -189,7 +194,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
         pedido: PedidoVinculado(id: id, estado: EstadoPedido.pendiente),
       );
     }
-    return nuevo;
+    return respuesta;
   }
 
   @override
@@ -257,7 +262,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
           : null,
     );
     pedidos[i] = nuevo;
-    return nuevo;
+    return _con(nuevo, avisoAgenda: avisoAgenda);
   }
 
   static PedidoDetalle _con(
@@ -269,6 +274,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
     int? duracion,
     String? notas,
     List<String> avisoPagos = const [],
+    AvisoAgenda? avisoAgenda,
   }) => PedidoDetalle(
     id: p.id,
     estado: estado ?? p.estado,
@@ -291,6 +297,7 @@ class RepositorioPedidosFalso implements PedidosRepository {
     anticipoVenceEn: p.anticipoVenceEn,
     anticipoVencido: p.anticipoVencido,
     avisoPagos: avisoPagos,
+    avisoAgenda: avisoAgenda,
   );
 }
 

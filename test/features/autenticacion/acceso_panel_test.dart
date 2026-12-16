@@ -100,13 +100,13 @@ void main() {
     testWidgets(
       'abrir una sección sin sesión lleva a /acceso y vuelve tras entrar',
       (tester) async {
-        await montar(tester, ruta: Rutas.agenda);
-        expect(ruta(tester), '/acceso?desde=%2Fagenda');
+        await montar(tester, ruta: Rutas.reportes);
+        expect(ruta(tester), '/acceso?desde=%2Freportes');
 
         await entrar(tester);
-        expect(ruta(tester), Rutas.agenda);
+        expect(ruta(tester), Rutas.reportes);
         expect(find.byType(AdminShell), findsOneWidget);
-        expect(find.textContaining('Disponible en la Fase 5.'), findsOneWidget);
+        expect(find.textContaining('Disponible en la Fase 7.'), findsOneWidget);
       },
     );
 

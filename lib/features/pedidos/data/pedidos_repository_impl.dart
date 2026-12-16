@@ -1,6 +1,7 @@
 import '../../../core/datos/lector_json.dart';
 import '../../../core/fechas/dia.dart';
 import '../../../core/network/red.dart';
+import '../../agenda/data/agenda_repository_impl.dart';
 import '../../catalogo/data/catalogo_modelos.dart';
 import '../../catalogo/data/catalogo_repositories_impl.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
@@ -58,6 +59,7 @@ abstract final class PedidosModelos {
       anticipoVenceEn: LectorJson.instanteOpcional(m, 'anticipoVenceEn'),
       anticipoVencido: m['anticipoVencido'] == true,
       avisoPagos: avisos is List ? [for (final a in avisos) '$a'] : const [],
+      avisoAgenda: AgendaModelos.avisoOpcional(m['avisoAgenda']),
       notas: completo ? LectorJson.textoOpcional(m, 'notas') : null,
       historial: completo
           ? [for (final c in LectorJson.lista(m, 'historial')) _cambio(c)]

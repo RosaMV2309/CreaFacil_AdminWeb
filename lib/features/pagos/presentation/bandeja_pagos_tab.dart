@@ -6,7 +6,10 @@ import '../../../core/design_system/cf_components.dart';
 import '../../../core/fechas/dia.dart';
 import '../../../core/network/red.dart';
 import '../../../core/router/rutas.dart';
+import '../../agenda/domain/agenda.dart';
+import '../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../catalogo/presentation/widgets/comunes_catalogo.dart';
+import '../../pedidos/presentation/widgets/comunes_pedidos.dart';
 import '../domain/pago.dart';
 import 'pagos_providers.dart';
 import 'widgets/comunes_pagos.dart';
@@ -22,6 +25,7 @@ class BandejaPagosTab extends ConsumerStatefulWidget {
   static const claveTabla = ValueKey('bandeja-tabla');
   static const claveActualizar = ValueKey('bandeja-actualizar');
   static const claveAviso = ValueKey('bandeja-aviso');
+  static const claveAvisoAgenda = ValueKey('bandeja-aviso-agenda');
 
   static ValueKey<String> claveFila(String id) => ValueKey('pago-fila-$id');
   static ValueKey<String> claveRevisar(String id) =>
@@ -36,14 +40,26 @@ class BandejaPagosTab extends ConsumerStatefulWidget {
 class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
   AvisoCatalogo? _aviso;
 
+  /// Cruces de agenda al confirmar un anticipo (RN-04: solo aviso).
+  AvisoAgenda? _avisoAgenda;
+
   Future<void> _revisar(PagoBandeja pago) async {
-    setState(() => _aviso = null);
+    setState(() {
+      _aviso = null;
+      _avisoAgenda = null;
+    });
     final r = await DialogoRevisarPago.abrir(context, pago);
     if (r == null || !mounted) {
       return;
     }
     recargarPagos(ref, pedidoId: pago.pedidoId);
-    setState(() => _aviso = avisoRevision(r));
+    setState(() {
+      _aviso = avisoRevision(r);
+      _avisoAgenda = switch (r) {
+        AccionRealizada(:final valor) => valor.avisoAgenda,
+        AccionRechazada() => null,
+      };
+    });
   }
 
   @override
@@ -101,6 +117,14 @@ class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
           _aviso!.mostrar(
             key: BandejaPagosTab.claveAviso,
             onClose: () => setState(() => _aviso = null),
+          ),
+          SizedBox(height: tokens.espacioLg),
+        ],
+        if (_avisoAgenda case final aviso? when aviso.tieneCruces) ...[
+          AvisoAgendaMensaje(
+            key: BandejaPagosTab.claveAvisoAgenda,
+            aviso: aviso,
+            onClose: () => setState(() => _avisoAgenda = null),
           ),
           SizedBox(height: tokens.espacioLg),
         ],

@@ -151,7 +151,7 @@ abstract final class SeccionesPanel {
   ];
 
   /// Secciones que todavía son marcadores de posición.
-  static const pendientes = [agenda, reportes];
+  static const pendientes = [reportes];
 
   /// Índice de la sección que corresponde a [ubicacion] (Inicio si no hay).
   static int indiceDe(String ubicacion) {

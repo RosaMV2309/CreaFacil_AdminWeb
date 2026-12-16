@@ -64,10 +64,7 @@ void main() {
         SeccionesPanel.pendientes,
         isNot(contains(SeccionesPanel.cotizaciones)),
       );
-      expect(SeccionesPanel.pendientes, [
-        SeccionesPanel.agenda,
-        SeccionesPanel.reportes,
-      ]);
+      expect(SeccionesPanel.pendientes, [SeccionesPanel.reportes]);
     });
 
     test('indiceDe marca la sección según la ruta', () {
@@ -106,12 +103,14 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.descendant(of: riel, matching: find.text('Agenda')));
+    await tester.tap(
+      find.descendant(of: riel, matching: find.text('Reportes')),
+    );
     await tester.pumpAndSettle();
 
-    expect(tester.widget<NavigationRail>(riel).selectedIndex, 7);
+    expect(tester.widget<NavigationRail>(riel).selectedIndex, 8);
     expect(find.byType(CfEmptyState), findsOneWidget);
-    expect(find.textContaining('Disponible en la Fase 5.'), findsOneWidget);
+    expect(find.textContaining('Disponible en la Fase 7.'), findsOneWidget);
   });
 
   testWidgets('tablet: riel compacto con etiquetas cortas', (tester) async {
@@ -190,6 +189,9 @@ void main() {
           expect(find.text('Aún no hay pedidos'), findsOneWidget);
         } else if (seccion == SeccionesPanel.pagos) {
           expect(find.text('No hay pagos por revisar'), findsOneWidget);
+        } else if (seccion == SeccionesPanel.agenda) {
+          // Sección real desde la 5.2: agenda vacía simulada en memoria.
+          expect(find.text('Sin trabajos en este mes'), findsOneWidget);
         } else if (seccion != SeccionesPanel.inicio) {
           expect(
             find.textContaining(seccion.textoDisponibilidad),

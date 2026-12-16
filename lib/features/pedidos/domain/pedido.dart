@@ -1,4 +1,5 @@
 import '../../../core/fechas/dia.dart';
+import '../../agenda/domain/agenda.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../catalogo/domain/precio.dart';
 import '../../cotizaciones/domain/cotizacion.dart';
@@ -151,6 +152,7 @@ class PedidoDetalle extends PedidoResumen {
     this.cotizacion,
     this.solicitud,
     this.avisoPagos = const [],
+    this.avisoAgenda,
   });
 
   /// Notas internas (el cliente no las ve).
@@ -162,6 +164,10 @@ class PedidoDetalle extends PedidoResumen {
   /// Solo en la respuesta del cambio a ENTREGADO: avisos informativos de
   /// pagos (no bloquean, como RN-04).
   final List<String> avisoPagos;
+
+  /// Solo al crear o editar: cruces de agenda calculados por el servidor
+  /// antes de guardar. Informativo, no bloquea (RN-04).
+  final AvisoAgenda? avisoAgenda;
 }
 
 /// Cuerpo de `POST /admin/pedidos` [RF-12].
