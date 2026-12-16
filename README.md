@@ -423,6 +423,26 @@ En el diálogo de «Marcar entregado», si el saldo sigue pendiente, la sección
 bloquean** la entrega (como RN-04).
 
 Las pruebas usan solo datos ficticios (cuenta `0000000000`, cédula `1700000001`, titular «[newman] …»).
+## Agenda (Fase 5 · 5.2 - RF-15, RF-17, RF-18, RF-19, RN-03, RN-04, RNF-05)
+
+Sección **Agenda** del menú (`lib/features/agenda/`). Usa `GET /admin/agenda` y `POST /admin/agenda/comprobar`
+del backend (PR #21).
+
+- **Calendario mensual** con mes anterior, siguiente y «Hoy». Cada trabajo aparece en los días que ocupa.
+  En móvil se muestra como una lista agrupada por día.
+- **Confirmados** (RF-15): pedidos con el anticipo confirmado, en color sólido.
+- **Tentativos** (RF-19, RN-03): pedidos pendientes de anticipo y solicitudes pendientes, en rosa pastel con
+  borde discontinuo, la etiqueta «Tentativo» y su motivo. Se distinguen a simple vista y hay una leyenda.
+- **Entregados**: atenuados y solo con «Mostrar entregados».
+- Los días con varios trabajos confirmados llevan un **indicador de cruce**. Al tocar un trabajo se abre su
+  detalle con el enlace al pedido o a la solicitud.
+- **Avisos de cruce** (RF-17, RF-18, RN-04): al elegir fechas en «Convertir en pedido» y «Editar fechas» el panel
+  consulta al servidor y muestra los trabajos que se cruzan. **Nunca bloquea**: «Puedes registrar el pedido
+  igualmente, modificar las fechas o reprogramar.». El aviso también aparece después de guardar y al confirmar
+  o registrar un anticipo.
+- Que un pedido ocupe la agenda solo con el anticipo confirmado es la **RN-06 propuesta** del borrador v1.1.
+- El panel no calcula cruces: los devuelve el servidor. Las consultas piden como máximo 93 días.
+
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`
