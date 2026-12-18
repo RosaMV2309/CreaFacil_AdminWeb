@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../catalogo/presentation/widgets/comunes_catalogo.dart';
 import '../../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
 import '../../../cotizaciones/presentation/widgets/desglose_cotizacion.dart';
@@ -11,6 +12,7 @@ import '../../../pedidos/presentation/widgets/comunes_pedidos.dart';
 import '../../domain/pago.dart';
 import '../pagos_providers.dart';
 import 'comunes_pagos.dart';
+import 'visor_comprobante.dart';
 
 /// Revisión de un pago de la bandeja: comprobante (enlace temporal), datos y
 /// «Confirmar» o «Rechazar» con motivo obligatorio. Un 409 cierra el
@@ -29,6 +31,8 @@ class DialogoRevisarPago extends ConsumerStatefulWidget {
   static const claveComprobante = ValueKey('revisar-comprobante');
   static const claveRecargar = ValueKey('revisar-recargar-comprobante');
   static const claveCaducado = ValueKey('revisar-comprobante-caducado');
+  static const claveImagen = ValueKey('revisar-comprobante-imagen');
+  static const claveVerCompleto = ValueKey('revisar-comprobante-ver-completo');
 
   static Future<ResultadoAccion<PagoBandeja>?> abrir(
     BuildContext context,
@@ -253,16 +257,42 @@ class ComprobantePago extends ConsumerWidget {
         severity: CfMessageSeverity.warning,
       );
     } else {
-      contenido = ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 360),
-        child: AspectRatio(
-          aspectRatio: 4 / 3,
-          child: CfMiniatura(
-            url: enlace!.url,
-            descripcion: 'Comprobante del pago',
-            radio: tokens.radioMd,
+      // La imagen se muestra ENTERA (las capturas de teléfono son largas):
+      // nada de recortes. «Ver completo» la abre en grande con zoom.
+      final url = enlace!.url!;
+      contenido = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: AppColors.fondo,
+            borderRadius: BorderRadius.circular(tokens.radioMd),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: DialogoRevisarPago.claveImagen,
+              onTap: () => VisorComprobante.abrir(context, url),
+              child: SizedBox(
+                height: 480,
+                child: CfMiniatura(
+                  url: url,
+                  descripcion: 'Comprobante del pago',
+                  radio: tokens.radioMd,
+                  ajuste: BoxFit.contain,
+                ),
+              ),
+            ),
           ),
-        ),
+          SizedBox(height: tokens.espacioXs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CfButton(
+              key: DialogoRevisarPago.claveVerCompleto,
+              label: 'Ver completo',
+              icon: Icons.zoom_in_rounded,
+              variant: CfButtonVariant.text,
+              onPressed: () => VisorComprobante.abrir(context, url),
+            ),
+          ),
+        ],
       );
     }
 

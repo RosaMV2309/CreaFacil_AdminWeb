@@ -16,6 +16,7 @@ EventoAgenda eventoPrueba({
   DateTime? inicio,
   DateTime? fin,
   String? motivo,
+  CodigoTentativo? codigo,
   int? duracion = 3,
   bool? anticipo = true,
 }) => EventoAgenda(
@@ -24,6 +25,7 @@ EventoAgenda eventoPrueba({
       ? OrigenEventoAgenda.solicitud
       : OrigenEventoAgenda.pedido,
   motivoTentativo: motivo,
+  codigoTentativo: codigo,
   pedidoId: pedidoId,
   solicitudId: solicitudId,
   cotizacionId: 'c-$pedidoId',

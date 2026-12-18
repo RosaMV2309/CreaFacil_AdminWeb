@@ -6,6 +6,7 @@ import 'package:creafacil_admin/features/pagos/presentation/configuracion_pagos_
 import 'package:creafacil_admin/features/pagos/presentation/widgets/dialogo_registrar_pago.dart';
 import 'package:creafacil_admin/features/pagos/presentation/widgets/dialogo_revisar_pago.dart';
 import 'package:creafacil_admin/features/pagos/presentation/widgets/tarjeta_pagos_pedido.dart';
+import 'package:creafacil_admin/features/pagos/presentation/widgets/visor_comprobante.dart';
 import 'package:creafacil_admin/features/pedidos/domain/pedido.dart';
 import 'package:creafacil_admin/features/pedidos/presentation/pedido_detalle_page.dart';
 import 'package:creafacil_admin/features/pedidos/presentation/widgets/dialogo_cambio_estado.dart';
@@ -127,7 +128,31 @@ void main() {
         expect(find.byKey(DialogoRevisarPago.claveCaducado), findsNothing);
         final img = tester.widget<CfMiniatura>(find.byType(CfMiniatura));
         expect(img.url, 'https://api.test/nuevo.png');
+        // Se ve ENTERA (sin recortar) aunque sea una captura larga.
+        expect(img.ajuste, BoxFit.contain);
         expect(find.textContaining('El enlace caduca'), findsOneWidget);
+
+        // «Ver completo» la abre a pantalla completa con zoom.
+        await pulsar(tester, find.byKey(DialogoRevisarPago.claveVerCompleto));
+        expect(find.byKey(VisorComprobante.clave), findsOneWidget);
+        expect(find.byKey(VisorComprobante.claveZoom), findsOneWidget);
+        final enVisor = tester.widget<CfMiniatura>(
+          find.descendant(
+            of: find.byKey(VisorComprobante.clave),
+            matching: find.byType(CfMiniatura),
+          ),
+        );
+        expect(
+          [enVisor.url, enVisor.ajuste],
+          ['https://api.test/nuevo.png', BoxFit.contain],
+        );
+        await pulsar(tester, find.byKey(VisorComprobante.claveCerrar));
+        expect(find.byKey(VisorComprobante.clave), findsNothing);
+
+        // Tocar la imagen también abre el visor.
+        await pulsar(tester, find.byKey(DialogoRevisarPago.claveImagen));
+        expect(find.byKey(VisorComprobante.clave), findsOneWidget);
+        await pulsar(tester, find.byKey(VisorComprobante.claveCerrar));
 
         await pulsar(tester, find.byKey(DialogoRevisarPago.claveCerrar));
         expect(find.byType(DialogoRevisarPago), findsNothing);
