@@ -123,7 +123,9 @@ class ChipEvento extends StatelessWidget {
       TipoEventoAgenda.tentativo => (
         AppColors.secundario.withValues(alpha: 0.45),
         AppColors.texto,
-        Icons.hourglass_empty_rounded,
+        e.esAceptadaSinPedido
+            ? Icons.assignment_turned_in_outlined
+            : Icons.hourglass_empty_rounded,
       ),
       TipoEventoAgenda.entregado => (
         AppColors.fondo,
@@ -133,9 +135,11 @@ class ChipEvento extends StatelessWidget {
     };
     final estilo = (compacto ? textos.labelSmall : textos.labelMedium)
         ?.copyWith(color: texto, fontWeight: FontWeight.w700);
-    final titulo = e.tipo == TipoEventoAgenda.tentativo
-        ? 'Tentativo · ${e.nombreServicio}'
-        : e.nombreServicio;
+    final titulo = e.tipo != TipoEventoAgenda.tentativo
+        ? e.nombreServicio
+        : e.esAceptadaSinPedido
+        ? 'Aceptada · ${e.nombreServicio}'
+        : 'Tentativo · ${e.nombreServicio}';
     final detalle = compacto
         ? null
         : [
@@ -185,7 +189,9 @@ class ChipEvento extends StatelessWidget {
     if (e.tipo == TipoEventoAgenda.tentativo) {
       contenido = CustomPaint(
         foregroundPainter: BordeDiscontinuo(
-          color: AppColors.primario,
+          color: e.esAceptadaSinPedido
+              ? AppColors.complementario
+              : AppColors.primario,
           radio: radio,
         ),
         child: contenido,
@@ -218,6 +224,7 @@ class LeyendaAgenda extends StatelessWidget {
   final bool mostrarEntregados;
 
   static const clave = ValueKey('agenda-leyenda');
+  static const claveAceptada = ValueKey('agenda-leyenda-aceptada');
 
   @override
   Widget build(BuildContext context) {
@@ -244,6 +251,24 @@ class LeyendaAgenda extends StatelessWidget {
           muestra(
             TipoEventoAgenda.tentativo,
             'Tentativo (pendiente de anticipo o solicitud)',
+          ),
+          Row(
+            key: claveAceptada,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Muestra(
+                tipo: TipoEventoAgenda.tentativo,
+                radio: tokens.radioSm,
+                aceptada: true,
+              ),
+              SizedBox(width: tokens.espacioXs),
+              Flexible(
+                child: Text(
+                  'Aceptada, falta crear el pedido',
+                  style: textos.bodySmall,
+                ),
+              ),
+            ],
           ),
           if (mostrarEntregados)
             muestra(TipoEventoAgenda.entregado, 'Entregado'),
@@ -272,10 +297,17 @@ class LeyendaAgenda extends StatelessWidget {
 
 /// Rectángulo de muestra de un tipo para la leyenda.
 class _Muestra extends StatelessWidget {
-  const _Muestra({required this.tipo, required this.radio});
+  const _Muestra({
+    required this.tipo,
+    required this.radio,
+    this.aceptada = false,
+  });
 
   final TipoEventoAgenda tipo;
   final double radio;
+
+  /// Tentativo de una solicitud aceptada sin pedido (borde azul).
+  final bool aceptada;
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +331,7 @@ class _Muestra extends StatelessWidget {
     return switch (tipo) {
       TipoEventoAgenda.tentativo => CustomPaint(
         foregroundPainter: BordeDiscontinuo(
-          color: AppColors.primario,
+          color: aceptada ? AppColors.complementario : AppColors.primario,
           radio: radio,
         ),
         child: caja,
