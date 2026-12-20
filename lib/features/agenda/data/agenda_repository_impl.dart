@@ -15,6 +15,7 @@ abstract final class AgendaModelos {
       tipo: TipoEventoAgenda.desdeApi(m['tipo']),
       origen: OrigenEventoAgenda.desdeApi(m['origen']),
       motivoTentativo: LectorJson.textoOpcional(m, 'motivoTentativo'),
+      codigoTentativo: CodigoTentativo.desdeApi(m['codigoTentativo']),
       pedidoId: LectorJson.textoOpcional(m, 'pedidoId'),
       solicitudId: LectorJson.textoOpcional(m, 'solicitudId'),
       cotizacionId: LectorJson.textoOpcional(m, 'cotizacionId'),

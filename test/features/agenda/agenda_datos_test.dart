@@ -73,6 +73,34 @@ void main() {
       expect(a.delDia(DateTime(2027, 1, 13)), isEmpty);
     });
 
+    test('codigoTentativo: aceptada sin pedido, otros códigos y ausente', () {
+      final aceptada = AgendaModelos.evento({
+        ...eventoJson(tipo: 'TENTATIVO', origen: 'SOLICITUD'),
+        'estado': 'ACEPTADA',
+        'motivoTentativo': 'Aceptada, falta crear el pedido',
+        'codigoTentativo': 'ACEPTADA_SIN_PEDIDO',
+      });
+      expect(aceptada.codigoTentativo, CodigoTentativo.aceptadaSinPedido);
+      expect(aceptada.esAceptadaSinPedido, isTrue);
+      expect(aceptada.estadoLegible, 'Aceptada');
+      expect(
+        AgendaModelos.evento({
+          ...eventoJson(tipo: 'TENTATIVO'),
+          'codigoTentativo': 'PENDIENTE_ANTICIPO',
+        }).codigoTentativo,
+        CodigoTentativo.pendienteAnticipo,
+      );
+      // Backend antiguo o código nuevo desconocido: no rompe la agenda.
+      final sinCodigo = AgendaModelos.evento(eventoJson(tipo: 'TENTATIVO'));
+      expect(sinCodigo.codigoTentativo, isNull);
+      expect(sinCodigo.esAceptadaSinPedido, isFalse);
+      expect(CodigoTentativo.desdeApi('OTRO'), isNull);
+      expect(
+        CodigoTentativo.desdeApi('SOLICITUD_PENDIENTE'),
+        CodigoTentativo.solicitudPendiente,
+      );
+    });
+
     test('aviso con cruces y opcional', () {
       final a = AgendaModelos.aviso(avisoJson);
       expect(a.hayConflicto, isTrue);

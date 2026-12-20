@@ -17,10 +17,15 @@ class CfMiniatura extends StatelessWidget {
     required this.descripcion,
     this.tamano,
     this.radio,
+    this.ajuste = BoxFit.cover,
     super.key,
   });
 
   final String? url;
+
+  /// Cómo encaja la imagen: `cover` recorta (miniaturas); `contain` la
+  /// muestra entera (p. ej. un comprobante largo).
+  final BoxFit ajuste;
 
   /// Texto alternativo de la imagen.
   final String descripcion;
@@ -49,7 +54,7 @@ class CfMiniatura extends StatelessWidget {
           )
         : Image.network(
             url!,
-            fit: BoxFit.cover,
+            fit: ajuste,
             semanticLabel: descripcion,
             // Si el navegador no permite leer la imagen por CORS, se usa un
             // elemento <img>.

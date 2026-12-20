@@ -38,6 +38,30 @@ enum OrigenEventoAgenda {
   );
 }
 
+/// Por qué un evento es tentativo (`codigoTentativo` de la API). `null` si el
+/// backend todavía no lo envía o el evento no es tentativo.
+enum CodigoTentativo {
+  pendienteAnticipo('PENDIENTE_ANTICIPO'),
+  solicitudPendiente('SOLICITUD_PENDIENTE'),
+
+  /// Solicitud aceptada a la que aún no se le ha creado el pedido [RF-19].
+  aceptadaSinPedido('ACEPTADA_SIN_PEDIDO');
+
+  const CodigoTentativo(this.api);
+
+  final String api;
+
+  /// Desconocido o ausente → `null` (no rompe la agenda).
+  static CodigoTentativo? desdeApi(Object? valor) {
+    for (final c in values) {
+      if (c.api == valor) {
+        return c;
+      }
+    }
+    return null;
+  }
+}
+
 /// Trabajo en la agenda (`fechaFin` inclusiva).
 class EventoAgenda {
   const EventoAgenda({
@@ -49,6 +73,7 @@ class EventoAgenda {
     required this.fechaInicio,
     required this.fechaFin,
     this.motivoTentativo,
+    this.codigoTentativo,
     this.pedidoId,
     this.solicitudId,
     this.cotizacionId,
@@ -60,8 +85,14 @@ class EventoAgenda {
   final TipoEventoAgenda tipo;
   final OrigenEventoAgenda origen;
 
-  /// «Pendiente de anticipo» o «Solicitud pendiente» (solo tentativos).
+  /// «Pendiente de anticipo», «Solicitud pendiente» o «Aceptada, falta crear el
+  /// pedido» (solo tentativos).
   final String? motivoTentativo;
+  final CodigoTentativo? codigoTentativo;
+
+  /// Solicitud aceptada que aún no es pedido: se muestra con otro estilo.
+  bool get esAceptadaSinPedido =>
+      codigoTentativo == CodigoTentativo.aceptadaSinPedido;
   final String? pedidoId;
   final String? solicitudId;
   final String? cotizacionId;

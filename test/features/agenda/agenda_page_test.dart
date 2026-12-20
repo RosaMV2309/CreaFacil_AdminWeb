@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:creafacil_admin/core/network/red.dart';
 import 'package:creafacil_admin/core/router/app_router.dart';
+import 'package:creafacil_admin/core/theme/app_colors.dart';
 import 'package:creafacil_admin/features/agenda/domain/agenda.dart';
 import 'package:creafacil_admin/features/agenda/presentation/agenda_page.dart';
 import 'package:creafacil_admin/features/agenda/presentation/widgets/evento_agenda.dart';
@@ -214,6 +215,56 @@ void main() {
       await pulsar(tester, find.byKey(DialogoEventoAgenda.claveVerSolicitud));
       expect(rutaActual(c), Rutas.solicitud('s1'));
     });
+
+    testWidgets(
+      'solicitud aceptada sin pedido: etiqueta, icono y borde propios (RF-19)',
+      (tester) async {
+        final aceptada = eventoPrueba(
+          tipo: TipoEventoAgenda.tentativo,
+          pedidoId: null,
+          solicitudId: 's9',
+          servicio: 'Mural escolar',
+          cliente: 'Fernanda',
+          estado: 'ACEPTADA',
+          inicio: DateTime(2026, 12, 23),
+          motivo: 'Aceptada, falta crear el pedido',
+          codigo: CodigoTentativo.aceptadaSinPedido,
+          duracion: null,
+          anticipo: null,
+        );
+        await abrir(
+          tester,
+          RepositorioAgendaFalso(eventos: [tentativoSolicitud, aceptada]),
+        );
+        expect(find.byKey(LeyendaAgenda.claveAceptada), findsOneWidget);
+        expect(find.text('Aceptada · Mural escolar'), findsOneWidget);
+        expect(find.text('Tentativo · Centro de mesa'), findsOneWidget);
+        final chip = find.byKey(ChipEvento.clave(aceptada));
+        expect(
+          find.descendant(
+            of: chip,
+            matching: find.byIcon(Icons.assignment_turned_in_outlined),
+          ),
+          findsOneWidget,
+        );
+        final borde = tester.widget<CustomPaint>(
+          find.descendant(
+            of: chip,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is CustomPaint && w.foregroundPainter is BordeDiscontinuo,
+            ),
+          ),
+        );
+        expect(
+          (borde.foregroundPainter! as BordeDiscontinuo).color,
+          AppColors.complementario,
+        );
+        await pulsar(tester, chip);
+        expect(find.text('Aceptada, falta crear el pedido'), findsWidgets);
+        expect(find.text('Aceptada'), findsWidgets);
+      },
+    );
 
     testWidgets('detalle de un confirmado y cerrar', (tester) async {
       await abrir(tester, repoCompleto());

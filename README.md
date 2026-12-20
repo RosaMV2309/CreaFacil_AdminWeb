@@ -395,7 +395,9 @@ el anticipo, el saldo, el total pagado y los estados los da el servidor; aquí s
 - **Por revisar** (`GET /admin/pagos?estado&tipo&pagina&porPagina`): tabla con fecha del pago, cliente, pedido, tipo,
   método, monto, referencia y estado; filtros por estado (por defecto «Por revisar») y tipo; paginación de 20.
   «Revisar» abre el pago con su **comprobante** (enlace temporal de `GET /admin/pagos/:id/comprobante`; si caducó o no
-  carga, «Recargar imagen» pide otro), los datos y los botones «Confirmar» (`PATCH …/confirmar`) y «Rechazar»
+  carga, «Recargar imagen» pide otro). El comprobante se ve **entero**, sin recortes, aunque sea una captura larga de
+  teléfono; «Ver completo» (o tocar la imagen) lo abre a pantalla completa con zoom (rueda del ratón, pellizco o
+  arrastre). Luego, los datos y los botones «Confirmar» (`PATCH …/confirmar`) y «Rechazar»
   (`PATCH …/rechazar`, motivo obligatorio de 5 a 500 caracteres). Un 409 (el pago ya no está por revisar) cierra el
   diálogo, muestra el mensaje del servidor y recarga la bandeja. «Ver pedido» abre su detalle.
 - **Configuración** (`GET/PUT /admin/configuracion-pagos`): banco (Banco Pichincha por defecto), tipo de cuenta,
@@ -433,6 +435,10 @@ del backend (PR #21).
 - **Confirmados** (RF-15): pedidos con el anticipo confirmado, en color sólido.
 - **Tentativos** (RF-19, RN-03): pedidos pendientes de anticipo y solicitudes pendientes, en rosa pastel con
   borde discontinuo, la etiqueta «Tentativo» y su motivo. Se distinguen a simple vista y hay una leyenda.
+- **Solicitudes aceptadas sin pedido** (RF-19): también tentativas, pero con etiqueta propia («Aceptada · …»), otro
+  icono y borde discontinuo azul, y su entrada en la leyenda («Aceptada, falta crear el pedido»). Usa el campo
+  `codigoTentativo` del backend (PR #22); con un backend anterior se ven como tentativos normales. Al convertirlas en
+  pedido dejan de salir y solo sale el pedido.
 - **Entregados**: atenuados y solo con «Mostrar entregados».
 - Los días con varios trabajos confirmados llevan un **indicador de cruce**. Al tocar un trabajo se abre su
   detalle con el enlace al pedido o a la solicitud.
