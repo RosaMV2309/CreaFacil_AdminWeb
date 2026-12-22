@@ -173,7 +173,7 @@ class _DialogoRevisarPagoState extends ConsumerState<DialogoRevisarPago> {
                 ('Estado del pedido', p.estadoPedido.etiqueta),
                 ('Tipo', p.tipo.etiqueta),
                 ('Método', p.metodo.etiqueta),
-                ('Monto', p.monto.formateado),
+                ('Monto declarado', p.monto.formateado),
                 ('Referencia', p.referencia ?? '—'),
                 ('Fecha del pago', Dia.formato(p.fechaPago)),
                 ('Registrado', FormatoCotizacion.fecha(p.creadoEn)),
@@ -189,6 +189,8 @@ class _DialogoRevisarPagoState extends ConsumerState<DialogoRevisarPago> {
                 if (p.comentario != null) ('Comentario interno', p.comentario!),
               ],
             ),
+            separacion,
+            ResumenPedidoRevision(pedidoId: p.pedidoId),
             if (p.tieneComprobante) ...[
               separacion,
               ComprobantePago(pagoId: p.id),
@@ -215,6 +217,49 @@ class _DialogoRevisarPagoState extends ConsumerState<DialogoRevisarPago> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Resumen de los abonos del pedido para decidir la revisión (4.8b): precio,
+/// confirmado, en revisión y saldo pendiente, tal como los da el servidor.
+class ResumenPedidoRevision extends ConsumerWidget {
+  const ResumenPedidoRevision({required this.pedidoId, super.key});
+
+  final String pedidoId;
+
+  static const clave = ValueKey('revisar-resumen-pedido');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final estado = ref.watch(pagoPedidoProvider(pedidoId));
+    final p = estado.value;
+    final Widget contenido;
+    if (p != null) {
+      final r = p.resumen;
+      contenido = DatosTarjeta(
+        filas: [
+          ('Precio acordado', p.precioAcordado.formateado),
+          ('Mínimo para asegurar', r.minimo.formateado),
+          ('Total confirmado', r.totalPagado.formateado),
+          ('En revisión', r.totalEnRevision.formateado),
+          ('Saldo pendiente', r.saldoPendiente.formateado),
+          ('Ocupa agenda', p.ocupaAgenda ? 'Sí' : 'No (tentativo)'),
+        ],
+      );
+    } else if (estado.hasError) {
+      contenido = const CfMessage(
+        text: 'No se pudo cargar el resumen de pagos del pedido.',
+        severity: CfMessageSeverity.warning,
+      );
+    } else {
+      contenido = const Center(child: CfSpinner(label: 'Cargando el resumen…'));
+    }
+    return CfCard(
+      key: clave,
+      title: 'Abonos del pedido',
+      variant: CfCardVariant.pastel,
+      child: contenido,
     );
   }
 }
