@@ -189,11 +189,13 @@ class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
               onChanged: _enviando ? null : (m) => setState(() => _metodo = m),
             ),
             separacion,
-            Text(
-              'Máximo que se puede abonar ahora: '
-              '${r.maximoPermitido.formateado}',
+            KeyedSubtree(
               key: DialogoRegistrarPago.claveMaximo,
-              style: textos.bodySmall,
+              child: Text(
+                'Máximo que se puede abonar ahora: '
+                '${r.maximoPermitido.formateado}',
+                style: textos.bodySmall,
+              ),
             ),
             SizedBox(height: tokens.espacioXs),
             CfInputText(

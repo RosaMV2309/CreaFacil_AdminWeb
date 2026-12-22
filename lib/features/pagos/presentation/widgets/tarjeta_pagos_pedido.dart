@@ -262,13 +262,15 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
             ),
           )
         else if (p.estadoPedido != EstadoPedido.cancelado)
-          Text(
-            r.saldoPendiente.centavos == 0
-                ? 'El pedido está pagado por completo.'
-                : 'Los abonos en revisión ya cubren lo que falta: revísalos '
-                      'en «Pagos › Por revisar».',
+          KeyedSubtree(
             key: TarjetaPagosPedido.claveSinAbono,
-            style: textos.bodySmall,
+            child: Text(
+              r.saldoPendiente.centavos == 0
+                  ? 'El pedido está pagado por completo.'
+                  : 'Los abonos en revisión ya cubren lo que falta: revísalos '
+                        'en «Pagos › Por revisar».',
+              style: textos.bodySmall,
+            ),
           ),
       ],
     );

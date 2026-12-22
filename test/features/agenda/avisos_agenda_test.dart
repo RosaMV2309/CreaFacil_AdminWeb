@@ -294,10 +294,10 @@ void main() {
         pagos: pagos,
         pedidos: RepositorioPedidosFalso([pedidoPrueba()]),
       );
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveEfectivo));
+      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
       await escribir(tester, DialogoRegistrarPago.claveFecha, '10/12/2026');
       await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
-      expect(find.text('Se registró el efectivo recibido.'), findsOneWidget);
+      expect(find.textContaining('Se registró el abono.'), findsOneWidget);
       final aviso = find.byKey(TarjetaPagosPedido.claveAvisoAgenda);
       expect(aviso, findsOneWidget);
       expect(

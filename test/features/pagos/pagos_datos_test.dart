@@ -171,14 +171,87 @@ void main() {
   });
 
   group('Modelos y cuerpos', () {
-    test('resumen: pendiente exacto del servidor y tipos registrables', () {
-      final r = resumenPrueba(estadoAnticipo: EstadoAnticipo.enRevision);
-      expect(r.pendiente(TipoPago.anticipo), isNull);
-      expect(r.pendiente(TipoPago.saldo), Precio.intentar('19.31'));
-      expect(r.tiposPendientes, [TipoPago.saldo]);
+    test('resumen 4.8a: lee los campos de los abonos del servidor', () {
+      final r = PagosModelos.resumen({
+        ..._resumen,
+        'minimo': '5.16',
+        'totalEnRevision': '2.00',
+        'saldoPendiente': '9.31',
+        'maximoPermitido': '7.31',
+        'faltaParaMinimo': '4.16',
+        'totalPagado': '1.00',
+      });
+      expect(r.minimo, Precio.intentar('5.16'));
+      expect(r.totalEnRevision, Precio.intentar('2.00'));
+      expect(r.saldoPendiente, Precio.intentar('9.31'));
+      expect(r.maximoPermitido, Precio.intentar('7.31'));
+      expect(r.faltaParaMinimo, Precio.intentar('4.16'));
+      expect(r.puedeAbonar, isTrue);
+      // Sugerido = lo que falta para el mínimo (menor que el máximo).
+      expect(r.montoSugerido, Precio.intentar('4.16'));
+      expect(r.esParcial(Precio.intentar('4.15')!), isTrue);
+      expect(r.esParcial(Precio.intentar('4.16')!), isFalse);
+    });
+
+    test('resumen sin campos nuevos (servidor anterior): usa los antiguos', () {
+      final r = PagosModelos.resumen({
+        ..._resumen,
+        'estadoAnticipo': 'PENDIENTE',
+      });
+      expect(r.minimo, Precio.intentar('5.16'));
+      expect(r.totalEnRevision, const Precio.centavos(0));
+      expect(r.maximoPermitido, Precio.intentar('5.16'));
+      expect(r.faltaParaMinimo, Precio.intentar('5.16'));
+      final s = PagosModelos.resumen({
+        ..._resumen,
+        'estadoAnticipo': 'CONFIRMADO',
+        'anticipoConfirmado': true,
+      });
+      expect(s.maximoPermitido, Precio.intentar('5.15'));
+      expect(s.saldoPendiente, Precio.intentar('5.15'));
+      expect(s.faltaParaMinimo, const Precio.centavos(0));
+      final pagado = PagosModelos.resumen({
+        ..._resumen,
+        'estadoAnticipo': 'CONFIRMADO',
+        'estadoSaldo': 'PAGADO',
+        'anticipoConfirmado': true,
+        'saldoPagado': true,
+      });
+      expect(pagado.puedeAbonar, isFalse);
+      expect(pagado.saldoPendiente, const Precio.centavos(0));
+    });
+
+    test('sugerido y parcial: solo seleccionan y comparan', () {
+      // Mínimo alcanzado → el máximo.
+      final alcanzado = resumenPrueba(
+        estadoAnticipo: EstadoAnticipo.confirmado,
+        total: '19.32',
+      );
+      expect(alcanzado.montoSugerido, Precio.intentar('19.31'));
+      expect(alcanzado.esParcial(Precio.intentar('1.00')!), isFalse);
+      // Lo en revisión deja el máximo por debajo de lo que falta → el máximo.
+      final tope = resumenPrueba(enRevision: '30.00');
+      expect(tope.maximoPermitido, Precio.intentar('8.63'));
+      expect(tope.montoSugerido, Precio.intentar('8.63'));
+      expect(TipoPago.desdeApi('ABONO'), TipoPago.abono);
       final cancelado = pagoPedidoPrueba(estadoPedido: EstadoPedido.cancelado);
-      expect(cancelado.tiposRegistrables, isEmpty);
-      expect(pagoPedidoPrueba().tiposRegistrables, TipoPago.values);
+      expect(cancelado.puedeRegistrar, isFalse);
+      expect(pagoPedidoPrueba().puedeRegistrar, isTrue);
+    });
+
+    test('validación del monto del abono', () {
+      final max = Precio.intentar('10.00')!;
+      expect(ValidacionesPagos.monto('', maximo: max), contains('Escribe'));
+      expect(ValidacionesPagos.monto('1,5', maximo: max), contains('punto'));
+      expect(ValidacionesPagos.monto('abc', maximo: max), contains('válido'));
+      expect(ValidacionesPagos.monto('1.234', maximo: max), contains('2 dec'));
+      expect(ValidacionesPagos.monto('0', maximo: max), contains('mayor'));
+      expect(
+        ValidacionesPagos.monto('10.01', maximo: max),
+        contains('no puede superar \$ 10,00'),
+      );
+      expect(ValidacionesPagos.monto('10', maximo: max), isNull);
+      expect(ValidacionesPagos.monto(' 0.01 ', maximo: max), isNull);
     });
 
     test('cuerpos: configuración, pago admin y pago final', () {
@@ -203,21 +276,19 @@ void main() {
       });
       final efectivo = DatosPagoAdmin(
         metodo: MetodoPago.efectivo,
-        tipo: TipoPago.saldo,
         monto: Precio.intentar('5.15')!,
         fechaPago: DateTime(2026, 12, 10),
         referencia: 'no se envía',
         comentario: ' Pagó en el local ',
       );
+      // Sin `tipo`: el servidor registra un ABONO.
       expect(efectivo.aJson(), {
-        'tipo': 'SALDO',
         'monto': '5.15',
         'fechaPago': '2026-12-10',
         'comentario': 'Pagó en el local',
       });
       final transferencia = DatosPagoAdmin(
         metodo: MetodoPago.transferencia,
-        tipo: TipoPago.anticipo,
         monto: Precio.intentar('5.16')!,
         fechaPago: DateTime(2026, 12, 9),
         referencia: ' ab-12 ',
@@ -373,7 +444,6 @@ void main() {
           'p1',
           DatosPagoAdmin(
             metodo: m,
-            tipo: TipoPago.saldo,
             monto: Precio.intentar('5.15')!,
             fechaPago: DateTime(2026, 12, 10),
             referencia: '123456',

@@ -24,6 +24,15 @@ Future<void> _elegir(WidgetTester tester, Key select, String opcion) async {
 
 Finder _tarjeta(String texto) => dentroDe(TarjetaPagosPedido.clave, texto);
 
+/// Simula que `GET /admin/pedidos/:id/pago` falla.
+class _RepoSinResumen extends RepositorioPagosFalso {
+  _RepoSinResumen({super.bandeja});
+
+  @override
+  Future<PagoPedido> pagoDePedido(String pedidoId) async =>
+      throw conflicto('Sin conexión.');
+}
+
 void main() {
   group('Bandeja «Por revisar»', () {
     testWidgets('lista con columnas, vacía y filtros por estado y tipo', (
@@ -75,6 +84,53 @@ void main() {
 
       await _elegir(tester, BandejaPagosTab.claveEstado, 'Rechazado');
       expect(find.text('No hay pagos con estos filtros'), findsOneWidget);
+    });
+
+    testWidgets('filtro «Abono» y resumen del pedido al revisar', (
+      tester,
+    ) async {
+      final repo = RepositorioPagosFalso(
+        bandeja: [
+          bandejaPrueba(),
+          bandejaPrueba(id: 'g3', tipo: TipoPago.abono, monto: '7.50'),
+        ],
+        pagosPedido: {
+          'p1': pagoPedidoPrueba(
+            resumen: resumenPrueba(total: '5.00', enRevision: '7.50'),
+          ),
+        },
+      );
+      await montarFase4(tester, ruta: Rutas.pagos, pagos: repo);
+      expect(
+        dentroDe(BandejaPagosTab.claveTabla, 'Monto declarado'),
+        findsOneWidget,
+      );
+      await _elegir(tester, BandejaPagosTab.claveTipo, 'Abono');
+      expect(repo.llamadas.last, 'listar:1:PENDIENTE_REVISION:ABONO');
+      expect(find.byKey(BandejaPagosTab.claveFila('g1')), findsNothing);
+      expect(dentroDe(BandejaPagosTab.claveFila('g3'), '7,50'), findsOneWidget);
+      await _elegir(tester, BandejaPagosTab.claveTipo, 'Todos los tipos');
+      expect(repo.llamadas.last, 'listar:1:PENDIENTE_REVISION:-');
+
+      await pulsar(tester, find.byKey(BandejaPagosTab.claveRevisar('g3')));
+      expect(find.text('Pago · Abono · Transferencia'), findsOneWidget);
+      const resumen = ResumenPedidoRevision.clave;
+      expect(dentroDe(resumen, 'Precio acordado'), findsOneWidget);
+      expect(dentroDe(resumen, '38,63'), findsOneWidget);
+      expect(dentroDe(resumen, '5,00'), findsOneWidget);
+      expect(dentroDe(resumen, '7,50'), findsOneWidget);
+      expect(dentroDe(resumen, '33,63'), findsOneWidget);
+      expect(dentroDe(resumen, 'No (tentativo)'), findsOneWidget);
+    });
+
+    testWidgets('resumen del pedido no disponible al revisar', (tester) async {
+      final repo = _RepoSinResumen(bandeja: [bandejaPrueba()]);
+      await montarFase4(tester, ruta: Rutas.pagos, pagos: repo);
+      await pulsar(tester, find.byKey(BandejaPagosTab.claveRevisar('g1')));
+      expect(
+        dentroDe(ResumenPedidoRevision.clave, 'No se pudo cargar'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('vacía, paginación, error y reintentar', (tester) async {
@@ -184,7 +240,9 @@ void main() {
       await pulsar(tester, find.byKey(DialogoRevisarPago.claveConfirmar));
       expect(repo.llamadas, contains('confirmar:g1'));
       expect(find.text('El pago quedó confirmado.'), findsOneWidget);
-      expect(repo.llamadas.last, 'listar:1:PENDIENTE_REVISION:-');
+      // Recarga la bandeja (y el resumen del pedido que se mostró).
+      final tras = repo.llamadas.skip(repo.llamadas.indexOf('confirmar:g1'));
+      expect(tras, contains('listar:1:PENDIENTE_REVISION:-'));
       expect(find.text('No hay pagos por revisar'), findsOneWidget);
     });
 
@@ -401,7 +459,7 @@ void main() {
     });
   });
 
-  group('Tarjeta «Pagos» del pedido', () {
+  group('Tarjeta «Pagos» del pedido (abonos 4.8b)', () {
     Future<RepositorioPagosFalso> abrir(
       WidgetTester tester,
       PagoPedido pago, {
@@ -418,17 +476,26 @@ void main() {
       return repo;
     }
 
-    testWidgets('estados, no ocupa agenda, anticipo vencido y lista', (
+    String montoEscrito(WidgetTester tester) => tester
+        .widget<TextField>(campoDe(DialogoRegistrarPago.claveMonto))
+        .controller!
+        .text;
+
+    testWidgets('mínimo, confirmado, en revisión, saldo, máximo y lista', (
       tester,
     ) async {
       await abrir(
         tester,
         pagoPedidoPrueba(
-          resumen: resumenPrueba(estadoAnticipo: EstadoAnticipo.enRevision),
+          resumen: resumenPrueba(
+            estadoAnticipo: EstadoAnticipo.enRevision,
+            total: '5.00',
+            enRevision: '10.00',
+          ),
           vencido: true,
           venceEn: DateTime(2026, 12, 9, 9),
           pagos: [
-            pagoPrueba(),
+            pagoPrueba(tipo: TipoPago.abono, monto: '10.00'),
             pagoPrueba(
               id: 'g0',
               estado: EstadoPago.rechazado,
@@ -439,6 +506,10 @@ void main() {
         ),
       );
       expect(
+        dentroDe(TarjetaPagosPedido.claveAnticipo, 'Mínimo para asegurar'),
+        findsOneWidget,
+      );
+      expect(
         dentroDe(TarjetaPagosPedido.claveAnticipo, '19,32'),
         findsOneWidget,
       );
@@ -446,32 +517,35 @@ void main() {
         dentroDe(TarjetaPagosPedido.claveAnticipo, 'En revisión'),
         findsOneWidget,
       );
-      expect(dentroDe(TarjetaPagosPedido.claveSaldo, '19,31'), findsOneWidget);
+      expect(dentroDe(TarjetaPagosPedido.claveTotal, '5,00'), findsOneWidget);
       expect(
-        dentroDe(TarjetaPagosPedido.claveSaldo, 'Pendiente'),
+        dentroDe(TarjetaPagosPedido.claveEnRevision, '10,00'),
         findsOneWidget,
       );
-      expect(dentroDe(TarjetaPagosPedido.claveTotal, '0,00'), findsOneWidget);
+      expect(dentroDe(TarjetaPagosPedido.claveSaldo, '33,63'), findsOneWidget);
+      expect(dentroDe(TarjetaPagosPedido.claveMaximo, '23,63'), findsOneWidget);
+      expect(_tarjeta('Falta confirmar \$ 14,32'), findsOneWidget);
       expect(
         dentroDe(TarjetaPagosPedido.claveOcupaAgenda, 'no (tentativo)'),
         findsOneWidget,
       );
       expect(find.byKey(TarjetaPagosPedido.claveVencido), findsOneWidget);
       expect(_tarjeta('El plazo del anticipo vence'), findsOneWidget);
-      expect(find.byKey(TarjetaPagosPedido.clavePago('g1')), findsOneWidget);
+      expect(
+        _tarjeta('Abono · Transferencia · \$ 10,00 (declarado)'),
+        findsOneWidget,
+      );
+      expect(_tarjeta('Registró Ana Cliente'), findsWidgets);
+      expect(_tarjeta('Revisó Rosa Admin'), findsOneWidget);
       expect(_tarjeta('Motivo: «Ilegible»'), findsOneWidget);
       expect(_tarjeta('Ref. OLD123'), findsOneWidget);
-      // Anticipo en revisión: solo se ofrece registrar el saldo.
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveEfectivo));
-      final select = tester.widget<CfSelect<TipoPago>>(
-        find.byKey(DialogoRegistrarPago.claveTipo),
-      );
-      expect(select.opciones.map((o) => o.valor), [TipoPago.saldo]);
+      // Un solo botón.
+      expect(find.byKey(TarjetaPagosPedido.claveRegistrar), findsOneWidget);
+      expect(find.text('Registrar efectivo'), findsNothing);
+      expect(find.text('Registrar transferencia'), findsNothing);
     });
 
-    testWidgets('ocupa agenda y sin nada pendiente: sin botones', (
-      tester,
-    ) async {
+    testWidgets('pagado por completo: sin botón y con mensaje', (tester) async {
       await abrir(
         tester,
         pagoPedidoPrueba(
@@ -489,98 +563,199 @@ void main() {
       );
       expect(find.byKey(TarjetaPagosPedido.claveVencido), findsNothing);
       expect(_tarjeta('Aún no hay pagos registrados.'), findsOneWidget);
-      expect(find.byKey(TarjetaPagosPedido.claveEfectivo), findsNothing);
-      expect(find.byKey(TarjetaPagosPedido.claveTransferencia), findsNothing);
+      expect(find.byKey(TarjetaPagosPedido.claveRegistrar), findsNothing);
+      expect(
+        dentroDe(TarjetaPagosPedido.claveSinAbono, 'pagado por completo'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('registrar efectivo: monto exacto del servidor (no editable)', (
+    testWidgets('lo en revisión cubre todo: sin botón y con aviso', (
       tester,
     ) async {
-      final repo = await abrir(tester, pagoPedidoPrueba());
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveEfectivo));
-      expect(find.text('Registrar efectivo recibido'), findsOneWidget);
-      expect(
-        dentroDe(DialogoRegistrarPago.claveMonto, '19,32'),
-        findsOneWidget,
-      );
-      expect(find.byKey(DialogoRegistrarPago.claveReferencia), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byKey(DialogoRegistrarPago.claveMonto),
-          matching: find.byType(TextField),
-        ),
-        findsNothing,
-      );
-
-      // Cambiar a saldo muestra su pendiente exacto.
-      await _elegir(tester, DialogoRegistrarPago.claveTipo, 'Saldo');
-      expect(
-        dentroDe(DialogoRegistrarPago.claveMonto, '19,31'),
-        findsOneWidget,
-      );
-      await _elegir(tester, DialogoRegistrarPago.claveTipo, 'Anticipo');
-
-      await escribir(tester, DialogoRegistrarPago.claveFecha, '11/12/2026');
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
-      expect(
-        find.text('La fecha del pago no puede ser posterior a hoy.'),
-        findsOneWidget,
-      );
-      await escribir(tester, DialogoRegistrarPago.claveFecha, '9-12-2026');
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
-      expect(find.text('Usa el formato dd/mm/aaaa.'), findsOneWidget);
-
-      await escribir(tester, DialogoRegistrarPago.claveFecha, '10/12/2026');
-      await escribir(
+      await abrir(
         tester,
-        DialogoRegistrarPago.claveComentario,
-        'Pagó en el local',
+        pagoPedidoPrueba(resumen: resumenPrueba(enRevision: '38.63')),
       );
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
-      expect(repo.llamadas, contains('registrar:p1:EFECTIVO:ANTICIPO'));
-      expect(repo.cuerpos.last, {
-        'tipo': 'ANTICIPO',
-        'monto': '19.32',
-        'fechaPago': '2026-12-10',
-        'comentario': 'Pagó en el local',
-      });
-      expect(find.text('Se registró el efectivo recibido.'), findsOneWidget);
+      expect(find.byKey(TarjetaPagosPedido.claveRegistrar), findsNothing);
       expect(
-        dentroDe(TarjetaPagosPedido.claveOcupaAgenda, 'Ocupa agenda: sí'),
+        dentroDe(TarjetaPagosPedido.claveSinAbono, 'abonos en revisión'),
         findsOneWidget,
       );
-      expect(_tarjeta('Nota interna: Pagó en el local'), findsOneWidget);
     });
 
-    testWidgets('registrar transferencia: referencia obligatoria', (
+    testWidgets('pedido cancelado: sin botón ni mensaje', (tester) async {
+      await abrir(
+        tester,
+        pagoPedidoPrueba(estadoPedido: EstadoPedido.cancelado),
+      );
+      expect(find.byKey(TarjetaPagosPedido.claveRegistrar), findsNothing);
+      expect(find.byKey(TarjetaPagosPedido.claveSinAbono), findsNothing);
+    });
+
+    testWidgets('diálogo: prellenado, Mínimo, Total, parcial y tope local', (
       tester,
     ) async {
       final repo = await abrir(tester, pagoPedidoPrueba());
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveTransferencia));
-      expect(find.text('Registrar transferencia'), findsWidgets);
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
+      expect(find.text('Registrar abono'), findsWidgets);
+      // Sin mínimo alcanzado: lo que falta para el mínimo.
+      expect(montoEscrito(tester), '19.32');
       expect(
-        find.text('Escribe la referencia de la transferencia.'),
+        dentroDe(DialogoRegistrarPago.claveMaximo, '38,63'),
         findsOneWidget,
       );
-      await escribir(tester, DialogoRegistrarPago.claveReferencia, 'ab-12 34');
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
-      expect(repo.llamadas, contains('registrar:p1:TRANSFERENCIA:ANTICIPO'));
-      expect(repo.cuerpos.last['referencia'], 'ab-12 34');
-      expect(find.text('Se registró la transferencia.'), findsOneWidget);
+      expect(find.byKey(DialogoRegistrarPago.claveParcial), findsNothing);
+
+      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveTotal));
+      expect(montoEscrito(tester), '38.63');
+      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveMinimo));
+      expect(montoEscrito(tester), '19.32');
+
+      await escribir(tester, DialogoRegistrarPago.claveMonto, '10');
+      expect(
+        dentroDe(
+          DialogoRegistrarPago.claveParcial,
+          'Se registrará como abono parcial: el pedido se asegura al '
+          'completar \$ 19,32',
+        ),
+        findsOneWidget,
+      );
+
+      for (final (texto, error) in [
+        ('', 'Escribe el monto del abono.'),
+        ('1,5', 'Usa el punto'),
+        ('1.234', 'máximo 2 decimales'),
+        ('0', 'mayor que 0'),
+        ('38.64', 'no puede superar \$ 38,63'),
+      ]) {
+        await escribir(tester, DialogoRegistrarPago.claveMonto, texto);
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(find.textContaining(error), findsOneWidget, reason: texto);
+      }
+      expect(repo.llamadas.where((l) => l.startsWith('registrar')), isEmpty);
+
+      // «Volver» cierra sin registrar.
+      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveVolver));
+      expect(find.byType(DialogoRegistrarPago), findsNothing);
     });
 
-    testWidgets('400 en monto se muestra; 409 cierra y avisa', (tester) async {
+    testWidgets(
+      'abono parcial en efectivo y luego el resto por transferencia',
+      (tester) async {
+        final repo = await abrir(tester, pagoPedidoPrueba());
+        await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
+        await escribir(tester, DialogoRegistrarPago.claveMonto, '10.00');
+        expect(find.byKey(DialogoRegistrarPago.claveReferencia), findsNothing);
+        await escribir(tester, DialogoRegistrarPago.claveFecha, '11/12/2026');
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(
+          find.text('La fecha del pago no puede ser posterior a hoy.'),
+          findsOneWidget,
+        );
+        await escribir(tester, DialogoRegistrarPago.claveFecha, '9-12-2026');
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(find.text('Usa el formato dd/mm/aaaa.'), findsOneWidget);
+        await escribir(tester, DialogoRegistrarPago.claveFecha, '10/12/2026');
+        await escribir(
+          tester,
+          DialogoRegistrarPago.claveComentario,
+          'Pagó en el local',
+        );
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(repo.llamadas, contains('registrar:p1:EFECTIVO:10.00'));
+        expect(repo.cuerpos.last, {
+          'monto': '10.00',
+          'fechaPago': '2026-12-10',
+          'comentario': 'Pagó en el local',
+        });
+        expect(
+          dentroDe(TarjetaPagosPedido.claveAviso, 'Se registró el abono.'),
+          findsOneWidget,
+        );
+        expect(
+          dentroDe(TarjetaPagosPedido.claveTotal, '10,00'),
+          findsOneWidget,
+        );
+        expect(
+          dentroDe(TarjetaPagosPedido.claveOcupaAgenda, 'no (tentativo)'),
+          findsOneWidget,
+        );
+        expect(_tarjeta('Nota interna: Pagó en el local'), findsOneWidget);
+
+        // Segundo abono: prellenado con lo que falta para el mínimo.
+        await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
+        expect(montoEscrito(tester), '9.32');
+        await _elegir(
+          tester,
+          DialogoRegistrarPago.claveMetodo,
+          'Transferencia',
+        );
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveTotal));
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(
+          find.text('Escribe la referencia de la transferencia.'),
+          findsOneWidget,
+        );
+        await escribir(
+          tester,
+          DialogoRegistrarPago.claveReferencia,
+          'ab-12 34',
+        );
+        await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
+        expect(repo.llamadas, contains('registrar:p1:TRANSFERENCIA:28.63'));
+        expect(repo.cuerpos.last['referencia'], 'ab-12 34');
+        expect(
+          dentroDe(TarjetaPagosPedido.claveOcupaAgenda, 'Ocupa agenda: sí'),
+          findsOneWidget,
+        );
+        expect(
+          dentroDe(TarjetaPagosPedido.claveSinAbono, 'pagado por completo'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('mínimo alcanzado: prellena el máximo y sin «Mínimo»', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        pagoPedidoPrueba(
+          ocupaAgenda: true,
+          resumen: resumenPrueba(
+            estadoAnticipo: EstadoAnticipo.confirmado,
+            total: '19.32',
+          ),
+        ),
+      );
+      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
+      expect(montoEscrito(tester), '19.31');
+      expect(find.byKey(DialogoRegistrarPago.claveMinimo), findsNothing);
+      await escribir(tester, DialogoRegistrarPago.claveMonto, '1.00');
+      expect(find.byKey(DialogoRegistrarPago.claveParcial), findsNothing);
+    });
+
+    testWidgets('400 del servidor en monto; 409 cierra, avisa y recarga', (
+      tester,
+    ) async {
       final repo = await abrir(tester, pagoPedidoPrueba());
       repo.errorRegistrar = validacion(
         'monto',
-        r'El monto debe ser exactamente $ 19.32 (el anticipo pendiente del pedido).',
+        r'El abono no puede superar $ 8.63: es lo que falta por pagar, '
+            'contando los abonos en revisión.',
       );
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveEfectivo));
+      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveRegistrar));
       await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
       expect(
-        dentroDe(DialogoRegistrarPago.claveMonto, 'exactamente'),
+        dentroDe(DialogoRegistrarPago.claveMonto, r'superar $ 8.63'),
         findsOneWidget,
+      );
+      // Al pulsar «Total» el error del servidor se quita.
+      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveTotal));
+      expect(
+        dentroDe(DialogoRegistrarPago.claveMonto, r'superar $ 8.63'),
+        findsNothing,
       );
 
       repo.errorRegistrar = validacion('otro', 'Error general');
@@ -591,41 +766,38 @@ void main() {
       );
 
       repo.errorRegistrar = conflicto(
-        'Hay un comprobante del anticipo en revisión.',
+        'Los abonos en revisión ya cubren todo lo que falta. Espera la '
+        'verificación de la encargada.',
       );
+      final antes = repo.llamadas.where((l) => l == 'pago:p1').length;
       await pulsar(tester, find.byKey(DialogoRegistrarPago.claveGuardar));
       expect(find.byType(DialogoRegistrarPago), findsNothing);
       expect(
-        dentroDe(TarjetaPagosPedido.claveAviso, 'en revisión. Se actualizaron'),
+        dentroDe(TarjetaPagosPedido.claveAviso, 'ya cubren todo lo que falta'),
         findsOneWidget,
       );
-
-      // «Volver» cierra sin registrar.
-      final antes = repo.llamadas.length;
-      await pulsar(tester, find.byKey(TarjetaPagosPedido.claveEfectivo));
-      await pulsar(tester, find.byKey(DialogoRegistrarPago.claveVolver));
-      expect(repo.llamadas.length, antes);
-    });
-
-    testWidgets('pedido cancelado: sin botones de registro', (tester) async {
-      await abrir(
-        tester,
-        pagoPedidoPrueba(estadoPedido: EstadoPedido.cancelado),
+      expect(
+        dentroDe(TarjetaPagosPedido.claveAviso, 'Se actualizaron los datos.'),
+        findsOneWidget,
       );
-      expect(find.byKey(TarjetaPagosPedido.claveEfectivo), findsNothing);
+      expect(
+        repo.llamadas.where((l) => l == 'pago:p1').length,
+        greaterThan(antes),
+      );
     });
   });
-
   group('Entrega con pago final (pagoSaldo) y avisoPagos', () {
+    const ultimoAbono = r'Registrar el último abono ahora por $ 38,63';
+
     Future<RepositorioPedidosFalso> abrir(
       WidgetTester tester, {
-      EstadoSaldo saldo = EstadoSaldo.pendiente,
+      ResumenPagos? resumen,
       List<String> avisos = const [],
     }) async {
       final pedidos = RepositorioPedidosFalso([
         pedidoPrueba(
           estado: EstadoPedido.listo,
-          pagos: resumenPrueba(estadoSaldo: saldo),
+          pagos: resumen ?? resumenPrueba(),
         ),
       ])..avisoPagos = avisos;
       await montarFase4(tester, ruta: Rutas.pedido('p1'), pedidos: pedidos);
@@ -641,8 +813,9 @@ void main() {
     ) async {
       final pedidos = await abrir(tester);
       expect(find.byKey(DialogoCambioEstado.clavePagoFinal), findsOneWidget);
-      expect(find.textContaining('Saldo pendiente: \$ 19,31'), findsOneWidget);
-      await pulsar(tester, find.text('Registrar el pago final ahora'));
+      expect(find.textContaining('Saldo pendiente: \$ 38,63'), findsOneWidget);
+      expect(find.textContaining('abonos por revisar'), findsNothing);
+      await pulsar(tester, find.text(ultimoAbono));
       await _elegir(tester, DialogoCambioEstado.claveMetodo, 'Transferencia');
       await pulsar(tester, find.byKey(DialogoCambioEstado.claveConfirmar));
       expect(
@@ -696,7 +869,7 @@ void main() {
         'pagoSaldo.fechaPago',
         'La fecha del pago no es válida (servidor)',
       );
-      await pulsar(tester, find.text('Registrar el pago final ahora'));
+      await pulsar(tester, find.text(ultimoAbono));
       expect(find.byKey(DialogoCambioEstado.claveReferencia), findsNothing);
       await pulsar(tester, find.byKey(DialogoCambioEstado.claveConfirmar));
       expect(pedidos.cuerpos.last['pagoSaldo'], {
@@ -710,9 +883,40 @@ void main() {
       expect(find.byType(DialogoCambioEstado), findsOneWidget);
     });
 
-    testWidgets('saldo ya pagado: no ofrece el pago final', (tester) async {
-      await abrir(tester, saldo: EstadoSaldo.pagado);
+    testWidgets('saldo ya pagado: no ofrece el último abono', (tester) async {
+      await abrir(
+        tester,
+        resumen: resumenPrueba(
+          estadoAnticipo: EstadoAnticipo.confirmado,
+          estadoSaldo: EstadoSaldo.pagado,
+          total: '38.63',
+        ),
+      );
       expect(find.byKey(DialogoCambioEstado.clavePagoFinal), findsNothing);
+    });
+
+    testWidgets('con abonos en revisión: el monto es lo que falta confirmar', (
+      tester,
+    ) async {
+      await abrir(
+        tester,
+        resumen: resumenPrueba(total: '10.00', enRevision: '5.00'),
+      );
+      expect(
+        find.text(r'Registrar el último abono ahora por $ 28,63'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(r'Hay $ 5,00 en abonos por revisar'),
+        findsOneWidget,
+      );
+    });
+
+    test('título sin resumen de pagos', () {
+      expect(
+        DialogoCambioEstado.tituloPagoFinal(null),
+        'Registrar el último abono ahora',
+      );
     });
   });
 
