@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -62,10 +64,43 @@ class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
     });
   }
 
+  /// Abre una sola vez el pago que pidió un aviso [RF-20], cuando la bandeja
+  /// ya cargó. Si no está en la página (ya revisado), solo se muestra la lista.
+  void _abrirPagoPedido() {
+    final id = ref.read(pagoPorAbrirProvider);
+    final pagina = ref.read(bandejaPagosProvider);
+    if (id == null || pagina.isLoading || !pagina.hasValue) {
+      if (id != null && pagina.hasError && !pagina.isLoading) {
+        ref.read(pagoPorAbrirProvider.notifier).consumir();
+      }
+      return;
+    }
+    ref.read(pagoPorAbrirProvider.notifier).consumir();
+    final pago = pagina.value!.datos.where((p) => p.id == id).firstOrNull;
+    if (pago != null) {
+      unawaited(_revisar(pago));
+    }
+  }
+
+  void _programarApertura() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _abrirPagoPedido();
+        }
+      });
+
   @override
   Widget build(BuildContext context) {
     final tokens = CfTokens.of(context);
     final textos = Theme.of(context).textTheme;
+    ref
+      ..listen(pagoPorAbrirProvider, (_, id) {
+        if (id != null) _programarApertura();
+      })
+      ..listen(bandejaPagosProvider, (_, _) => _programarApertura());
+    if (ref.read(pagoPorAbrirProvider) != null) {
+      _programarApertura();
+    }
     final estado = ref.watch(bandejaPagosProvider);
     final filtro = ref.watch(filtroPagosProvider);
     final filtroNotifier = ref.read(filtroPagosProvider.notifier);

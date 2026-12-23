@@ -30,6 +30,13 @@ abstract final class Rutas {
   /// Pagos: bandeja de comprobantes y configuración (v1.1).
   static const pagos = '/pagos';
 
+  /// Parámetro con el pago que abre un aviso.
+  static const parametroPago = 'pago';
+
+  /// «Pagos › Por revisar» abriendo el pago [id]: `/pagos?pago=<id>` (RF-20).
+  static String pagoPorRevisar(String id) =>
+      Uri(path: pagos, queryParameters: {parametroPago: id}).toString();
+
   /// Agenda (Fase 5).
   static const agenda = '/agenda';
 
