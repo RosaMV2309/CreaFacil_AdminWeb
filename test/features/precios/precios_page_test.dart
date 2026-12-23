@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/api_falsa.dart';
+import '../../helpers/avisos_falso.dart';
 import '../../helpers/catalogo_falso.dart';
 import '../../helpers/envolver.dart';
 import '../../helpers/precios_falso.dart';
@@ -29,6 +30,7 @@ Future<void> _montar(
           RepositorioEstadoApiFalso(() async => estadoConectado),
         ),
         ...sesionSimulada(almacen: AlmacenSesionMemoria(sesionPrueba())),
+        ...avisosSimulados(),
         ...catalogoSimulado(),
         ...preciosSimulados(repo),
       ],
