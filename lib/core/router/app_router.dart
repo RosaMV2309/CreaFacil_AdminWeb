@@ -143,8 +143,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: Rutas.pagos,
-            pageBuilder: (context, state) =>
-                NoTransitionPage(key: state.pageKey, child: const PagosPage()),
+            // `?pago=<id>` (desde un aviso) vuelve a montar la sección en
+            // «Por revisar» aunque estuviera en «Configuración» [RF-20].
+            pageBuilder: (context, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: PagosPage(
+                key: ValueKey(
+                  'pagos-${state.uri.queryParameters[Rutas.parametroPago]}',
+                ),
+              ),
+            ),
           ),
           GoRoute(
             path: Rutas.agenda,

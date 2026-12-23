@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/cf_tokens.dart';
 import '../../../core/widgets/cf_logo.dart';
 import '../../../core/widgets/responsive_layout.dart';
+import '../../avisos/presentation/campana_avisos.dart';
 import 'secciones_panel.dart';
 import 'usuario_panel.dart';
 
@@ -37,7 +38,10 @@ class AdminShell extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(
           title: const CfMarcaEncabezado(),
-          actions: const [AccionesUsuarioPanel(compacto: true)],
+          actions: [
+            CampanaAvisos(ubicacion: ubicacion),
+            const AccionesUsuarioPanel(compacto: true),
+          ],
         ),
         drawer: _MenuDesplegable(indice: indice, alElegir: ir),
         body: child,
@@ -48,7 +52,10 @@ class AdminShell extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const CfMarcaEncabezado(),
-        actions: const [AccionesUsuarioPanel()],
+        actions: [
+          CampanaAvisos(ubicacion: ubicacion),
+          const AccionesUsuarioPanel(),
+        ],
       ),
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,

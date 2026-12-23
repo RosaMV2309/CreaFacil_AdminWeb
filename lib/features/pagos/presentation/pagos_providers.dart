@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/red.dart';
+import '../../avisos/presentation/avisos_providers.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../pedidos/presentation/pedidos_providers.dart';
 import '../data/pagos_repository_impl.dart';
@@ -66,10 +67,28 @@ class FiltroPagosNotifier extends Notifier<FiltroPagos> {
     tipo: state.tipo,
     pagina: pagina,
   );
+
+  /// Vuelve al filtro por defecto «Por revisar» (desde los avisos).
+  void porRevisar() => state = const FiltroPagos();
 }
 
 final filtroPagosProvider = NotifierProvider<FiltroPagosNotifier, FiltroPagos>(
   FiltroPagosNotifier.new,
+);
+
+/// Pago que la bandeja debe abrir al cargar (lo pide un aviso [RF-20]). La
+/// bandeja lo consume una sola vez.
+class PagoPorAbrirNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void abrir(String id) => state = id;
+
+  void consumir() => state = null;
+}
+
+final pagoPorAbrirProvider = NotifierProvider<PagoPorAbrirNotifier, String?>(
+  PagoPorAbrirNotifier.new,
 );
 
 /// Bandeja paginada (con «Por revisar», lo más antiguo primero).
@@ -116,6 +135,8 @@ final comprobanteProvider = FutureProvider.autoDispose
 /// pedido y el pedido (su `ocupaAgenda` y su resumen cambian).
 void recargarPagos(WidgetRef ref, {String? pedidoId}) {
   ref.invalidate(bandejaPagosProvider);
+  // Un comprobante revisado deja de ser un aviso [RF-20].
+  recargarAvisos(ref);
   if (pedidoId != null) {
     ref.invalidate(pagoPedidoProvider(pedidoId));
     recargarPedido(ref, pedidoId);

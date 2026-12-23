@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart';
 
 import 'agenda_falso.dart';
+import 'avisos_falso.dart';
 import 'catalogo_falso.dart';
 import 'cotizaciones_falso.dart';
 import 'pagos_falso.dart';
@@ -117,4 +118,6 @@ List<Override> apiConectada() => [
   ...pagosSimulados(),
   // La agenda, vacía y en memoria (sin red).
   ...agendaSimulada(),
+  // Los avisos de la administradora, vacíos y en memoria (sin red).
+  ...avisosSimulados(),
 ];

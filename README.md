@@ -468,6 +468,24 @@ del backend (PR #21).
 - Que un pedido ocupe la agenda solo con el anticipo confirmado es la **RN-06 propuesta** del borrador v1.1.
 - El panel no calcula cruces: los devuelve el servidor. Las consultas piden como máximo 93 días.
 
+## Avisos (Fase 6 · 6.2 - RF-20, RN-05, RNF-05) - depende del **Backend PR #26**
+
+Campana en la barra superior del panel (escritorio, tablet y móvil) que consume
+`GET /api/v1/admin/notificaciones?limite=20`. Los avisos los **calcula el servidor** al consultar
+(comprobantes en revisión y solicitudes pendientes): no se guardan ni se marcan como leídos.
+
+- **Insignia** dorada con el `total` del servidor (`99+` a partir de 100); sin pendientes no hay insignia.
+- **Panel desplegable** con los contadores («N comprobantes por revisar», «N solicitudes por responder»),
+  la lista de avisos (título, mensaje y fecha), «Y N avisos más» si no caben y los accesos «Ver pagos» y
+  «Ver solicitudes» (esta última filtra por pendientes).
+- **Navegación**: `PAGO` → «Pagos › Por revisar» (`/pagos?pago=<id>`) con el filtro por defecto y el pago
+  abierto en el diálogo de revisión si sigue en la página; `SOLICITUD` → `/solicitudes/<id>`.
+- **Refresco**: al abrir el panel, con «Actualizar avisos», al navegar entre secciones, tras confirmar o rechazar
+  un pago o responder una solicitud y cada 60 s (temporizador de un solo disparo por consulta, sin bucles;
+  se cancela al cerrar la sesión porque el provider es `autoDispose`).
+- **Estados**: carga (indicador), vacío («No hay avisos»), error discreto con «Reintentar». Si la API todavía
+  no tiene la ruta (**404**), el panel funciona igual, sin insignia ni error.
+- Código: `lib/features/avisos/` (dominio, datos y presentación); pruebas en `test/features/avisos/`.
 ## Identidad visual
 
 Solo se usan los colores de la paleta oficial, definidos en `lib/core/theme/app_colors.dart`

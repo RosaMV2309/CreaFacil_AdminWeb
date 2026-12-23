@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/red.dart';
+import '../../avisos/presentation/avisos_providers.dart';
 import '../../catalogo/domain/entidades_catalogo.dart';
 import '../../cotizaciones/domain/cotizacion.dart';
 import '../../cotizaciones/presentation/cotizaciones_providers.dart';
@@ -78,4 +79,6 @@ void recargarSolicitud(WidgetRef ref, String id) {
     ..invalidate(solicitudDetalleProvider(id))
     ..invalidate(solicitudesControllerProvider)
     ..invalidate(cotizacionesControllerProvider);
+  // Una solicitud respondida deja de ser un aviso [RF-20].
+  recargarAvisos(ref);
 }
