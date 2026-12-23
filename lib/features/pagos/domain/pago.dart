@@ -130,11 +130,10 @@ class PagoPedido {
   final ClienteContacto cliente;
   final List<Pago> pagos;
 
-  /// Se pueden registrar pagos si el pedido no está cancelado y queda algo
-  /// pendiente según el servidor.
-  List<TipoPago> get tiposRegistrables => estadoPedido == EstadoPedido.cancelado
-      ? const []
-      : resumen.tiposPendientes;
+  /// Se puede registrar un abono si el pedido no está cancelado y el
+  /// servidor deja abonar algo (`maximoPermitido` > 0).
+  bool get puedeRegistrar =>
+      estadoPedido != EstadoPedido.cancelado && resumen.puedeAbonar;
 }
 
 /// Enlace temporal de un comprobante (`url` `null` si no está disponible).
@@ -149,7 +148,6 @@ class EnlaceComprobante {
 class DatosPagoAdmin {
   const DatosPagoAdmin({
     required this.metodo,
-    required this.tipo,
     required this.monto,
     required this.fechaPago,
     this.referencia,
@@ -158,9 +156,9 @@ class DatosPagoAdmin {
 
   /// Elige la ruta (no va en el cuerpo).
   final MetodoPago metodo;
-  final TipoPago tipo;
 
-  /// El pendiente exacto que dio el servidor (no se edita).
+  /// Monto del abono (> 0 y ≤ `maximoPermitido`; el servidor lo comprueba).
+  /// No se envía `tipo`: el servidor lo ignora y registra un ABONO.
   final Precio monto;
   final DateTime fechaPago;
   final String? referencia;
@@ -170,7 +168,6 @@ class DatosPagoAdmin {
     final r = referencia?.trim() ?? '';
     final c = comentario?.trim() ?? '';
     return {
-      'tipo': tipo.api,
       'monto': monto.textoApi,
       'fechaPago': Dia.aApi(fechaPago),
       if (metodo == MetodoPago.transferencia) 'referencia': r,
@@ -368,6 +365,33 @@ abstract final class ValidacionesPagos {
               'espacios y guiones no cuentan).';
   }
 
+  /// Monto del abono: número con punto, > 0, máximo 2 decimales y no mayor
+  /// que el [maximo] que dio el servidor (solo se compara; el servidor
+  /// vuelve a comprobarlo y es quien manda).
+  static String? monto(String? t, {required Precio maximo}) {
+    final v = (t ?? '').trim();
+    if (v.isEmpty) {
+      return 'Escribe el monto del abono.';
+    }
+    if (v.contains(',')) {
+      return 'Usa el punto como separador decimal (por ejemplo, 10.50).';
+    }
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(v)) {
+      return 'Escribe un número válido, por ejemplo 10.50.';
+    }
+    final p = Precio.intentar(v);
+    if (p == null) {
+      return 'El monto admite como máximo 2 decimales.';
+    }
+    if (p.centavos <= 0) {
+      return 'El monto debe ser mayor que 0.';
+    }
+    return p.compareTo(maximo) > 0
+        ? 'El abono no puede superar ${maximo.formateado}: es lo que falta '
+              'por pagar, contando los abonos en revisión.'
+        : null;
+  }
+
   static String? comentario(String? t) =>
       (t ?? '').trim().length > maximoComentario
       ? 'El comentario no puede superar $maximoComentario caracteres.'
@@ -413,8 +437,8 @@ abstract interface class PagosRepository {
   /// 404 si el pedido no existe.
   Future<PagoPedido> pagoDePedido(String pedidoId);
 
-  /// 201 CONFIRMADO; 400 en `monto` si no es el pendiente exacto; 409 si ya
-  /// no se puede.
+  /// 201 abono CONFIRMADO (con `avisoAgenda` si completa el mínimo); 400 en
+  /// `monto` si supera `maximoPermitido`; 409 si ya no queda nada por abonar.
   Future<PagoPedido> registrar(String pedidoId, DatosPagoAdmin datos);
 
   Future<Paginado<PagoBandeja>> listar({

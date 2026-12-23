@@ -90,7 +90,7 @@ class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
       prefixIcon: Icons.category_outlined,
       valor: filtro.tipo,
       opciones: [
-        const CfOpcion(null, 'Anticipo y saldo'),
+        const CfOpcion(null, 'Todos los tipos'),
         for (final t in TipoPago.values) CfOpcion(t, t.etiqueta),
       ],
       onChanged: filtroNotifier.filtrarPorTipo,
@@ -215,7 +215,7 @@ class _BandejaPagosTabState extends ConsumerState<BandejaPagosTab> {
               celda: (p) => Text(p.metodo.etiqueta),
             ),
             CfColumna(
-              titulo: 'Monto',
+              titulo: 'Monto declarado',
               flex: 2,
               numerica: true,
               celda: (p) => Text(p.monto.formateado),

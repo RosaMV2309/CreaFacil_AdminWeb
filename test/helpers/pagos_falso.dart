@@ -34,22 +34,46 @@ const configuracionVacia = ConfiguracionPagos(
   porcentajeAnticipo: 50,
 );
 
+/// Resumen ficticio. Los campos de los abonos que no se indican se derivan
+/// AQUÍ (solo en las pruebas, imitando al servidor): precio = anticipo +
+/// saldo; saldoPendiente = precio − total; máximo = saldoPendiente − en
+/// revisión; falta = mínimo − total.
 ResumenPagos resumenPrueba({
   String anticipo = '19.32',
   String saldo = '19.31',
   EstadoAnticipo estadoAnticipo = EstadoAnticipo.pendiente,
   EstadoSaldo estadoSaldo = EstadoSaldo.pendiente,
   String total = '0.00',
-}) => ResumenPagos(
-  porcentajeAnticipo: 50,
-  anticipo: _p(anticipo),
-  saldo: _p(saldo),
-  estadoAnticipo: estadoAnticipo,
-  estadoSaldo: estadoSaldo,
-  anticipoConfirmado: estadoAnticipo == EstadoAnticipo.confirmado,
-  saldoPagado: estadoSaldo == EstadoSaldo.pagado,
-  totalPagado: _p(total),
-);
+  String enRevision = '0.00',
+  String? saldoPendiente,
+  String? maximo,
+  String? falta,
+}) {
+  int c(String t) => _p(t).centavos;
+  Precio n(int v) => Precio.centavos(v < 0 ? 0 : v);
+  final pendiente = saldoPendiente == null
+      ? n(c(anticipo) + c(saldo) - c(total))
+      : _p(saldoPendiente);
+  return ResumenPagos(
+    porcentajeAnticipo: 50,
+    anticipo: _p(anticipo),
+    saldo: _p(saldo),
+    estadoAnticipo: estadoAnticipo,
+    estadoSaldo: estadoSaldo,
+    anticipoConfirmado:
+        estadoAnticipo == EstadoAnticipo.confirmado ||
+        estadoAnticipo == EstadoAnticipo.noAplica,
+    saldoPagado: estadoSaldo == EstadoSaldo.pagado,
+    totalPagado: _p(total),
+    minimo: _p(anticipo),
+    totalEnRevision: _p(enRevision),
+    saldoPendiente: pendiente,
+    maximoPermitido: maximo == null
+        ? n(pendiente.centavos - c(enRevision))
+        : _p(maximo),
+    faltaParaMinimo: falta == null ? n(c(anticipo) - c(total)) : _p(falta),
+  );
+}
 
 Pago pagoPrueba({
   String id = 'g1',
@@ -223,20 +247,34 @@ class RepositorioPagosFalso implements PagosRepository {
 
   @override
   Future<PagoPedido> registrar(String pedidoId, DatosPagoAdmin datos) async {
-    llamadas.add('registrar:$pedidoId:${datos.metodo.api}:${datos.tipo.api}');
+    llamadas.add(
+      'registrar:$pedidoId:${datos.metodo.api}:${datos.monto.textoApi}',
+    );
     cuerpos.add(datos.aJson());
     if (errorRegistrar != null) throw errorRegistrar!;
     final actual = await pagoDePedido(pedidoId);
-    final pendiente = actual.resumen.pendiente(datos.tipo);
-    if (pendiente == null || pendiente != datos.monto) {
-      throw validacion(
-        'monto',
-        'El monto debe ser exactamente ${pendiente?.textoApi} (el '
-            '${datos.tipo.etiqueta.toLowerCase()} pendiente del pedido).',
+    final r = actual.resumen;
+    // Como el servidor (4.8a): 409 si no queda nada; 400 si supera el tope.
+    if (!r.puedeAbonar) {
+      throw conflicto(
+        r.saldoPendiente.centavos == 0
+            ? 'Este pedido ya está pagado: no queda nada por abonar.'
+            : 'Los abonos en revisión ya cubren todo lo que falta. Espera la '
+                  'verificación de la encargada.',
       );
     }
-    final r = actual.resumen;
-    final anticipo = datos.tipo == TipoPago.anticipo;
+    if (datos.monto.compareTo(r.maximoPermitido) > 0) {
+      throw validacion(
+        'monto',
+        'El abono no puede superar \$ ${r.maximoPermitido.textoApi}: es lo '
+            'que falta por pagar, contando los abonos en revisión.',
+      );
+    }
+    final total = Precio.centavos(
+      r.totalPagado.centavos + datos.monto.centavos,
+    );
+    final alcanza = total.compareTo(r.minimo) >= 0;
+    final pagado = total.centavos >= r.anticipo.centavos + r.saldo.centavos;
     final nuevo = PagoPedido(
       pedidoId: pedidoId,
       estadoPedido: actual.estadoPedido,
@@ -244,19 +282,20 @@ class RepositorioPagosFalso implements PagosRepository {
       resumen: resumenPrueba(
         anticipo: r.anticipo.textoApi,
         saldo: r.saldo.textoApi,
-        estadoAnticipo: anticipo ? EstadoAnticipo.confirmado : r.estadoAnticipo,
-        estadoSaldo: anticipo ? r.estadoSaldo : EstadoSaldo.pagado,
-        total: datos.monto.textoApi,
+        estadoAnticipo: alcanza ? EstadoAnticipo.confirmado : r.estadoAnticipo,
+        estadoSaldo: pagado ? EstadoSaldo.pagado : r.estadoSaldo,
+        total: total.textoApi,
+        enRevision: r.totalEnRevision.textoApi,
       ),
-      ocupaAgenda: anticipo || actual.ocupaAgenda,
-      avisoAgenda: anticipo ? avisoAgenda : null,
+      ocupaAgenda: alcanza || actual.ocupaAgenda,
+      avisoAgenda: alcanza && !actual.ocupaAgenda ? avisoAgenda : null,
       anticipoVencido: false,
       cliente: actual.cliente,
       pagos: [
         ...actual.pagos,
         pagoPrueba(
           id: 'g${actual.pagos.length + 10}',
-          tipo: datos.tipo,
+          tipo: TipoPago.abono,
           metodo: datos.metodo,
           monto: datos.monto.textoApi,
           estado: EstadoPago.confirmado,
@@ -316,7 +355,7 @@ class RepositorioPagosFalso implements PagosRepository {
       estado: nuevo,
       motivo: motivo,
       avisoAgenda:
-          nuevo == EstadoPago.confirmado && actual.tipo == TipoPago.anticipo
+          nuevo == EstadoPago.confirmado && actual.tipo != TipoPago.saldo
           ? avisoAgenda
           : null,
     );

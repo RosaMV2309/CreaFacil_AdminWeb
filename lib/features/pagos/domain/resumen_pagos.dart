@@ -7,10 +7,12 @@ import '../../catalogo/domain/precio.dart';
 /// El panel **no calcula montos**: el anticipo, el saldo, el total pagado y
 /// los estados los da el servidor; aquí solo se leen y se formatean.
 
-/// Anticipo o saldo.
+/// Tipo del pago. Desde la 4.8a todos los nuevos son `ABONO`; `ANTICIPO` y
+/// `SALDO` solo aparecen en pagos anteriores (cuentan como abonos).
 enum TipoPago {
   anticipo('ANTICIPO', 'Anticipo'),
-  saldo('SALDO', 'Saldo');
+  saldo('SALDO', 'Saldo'),
+  abono('ABONO', 'Abono');
 
   const TipoPago(this.api, this.etiqueta);
 
@@ -102,30 +104,67 @@ class ResumenPagos {
     required this.anticipoConfirmado,
     required this.saldoPagado,
     required this.totalPagado,
+    required this.minimo,
+    required this.totalEnRevision,
+    required this.saldoPendiente,
+    required this.maximoPermitido,
+    required this.faltaParaMinimo,
   });
 
   final int porcentajeAnticipo;
+
+  /// Mínimo para asegurar el pedido (igual que [minimo]; nombre anterior).
   final Precio anticipo;
+
+  /// Precio − mínimo (lo que quedaría tras abonar justo el mínimo).
   final Precio saldo;
   final EstadoAnticipo estadoAnticipo;
   final EstadoSaldo estadoSaldo;
+
+  /// Los abonos confirmados alcanzan el mínimo (o no hay mínimo).
   final bool anticipoConfirmado;
+
+  /// Los abonos confirmados cubren el precio.
   final bool saldoPagado;
+
+  /// Suma de los abonos CONFIRMADOS.
   final Precio totalPagado;
 
-  /// Monto pendiente EXACTO de [tipo] tal como lo dio el servidor, o `null`
-  /// si ese tipo no está pendiente (no se calcula nada).
-  Precio? pendiente(TipoPago tipo) => switch (tipo) {
-    TipoPago.anticipo =>
-      estadoAnticipo == EstadoAnticipo.pendiente ? anticipo : null,
-    TipoPago.saldo => estadoSaldo == EstadoSaldo.pendiente ? saldo : null,
-  };
+  // --- Abonos (4.8a) ---
+  /// Mínimo para asegurar el pedido y que entre en la agenda (RN-06).
+  final Precio minimo;
 
-  /// Tipos que todavía se pueden registrar (en el orden anticipo, saldo).
-  List<TipoPago> get tiposPendientes => [
-    for (final t in TipoPago.values)
-      if (pendiente(t) != null) t,
-  ];
+  /// Suma de los abonos pendientes de revisión.
+  final Precio totalEnRevision;
+
+  /// Precio − confirmados: lo que el cliente aún debe.
+  final Precio saldoPendiente;
+
+  /// El mayor abono que admite ahora el servidor (cuenta lo en revisión).
+  final Precio maximoPermitido;
+
+  /// Lo que falta CONFIRMAR para llegar al mínimo.
+  final Precio faltaParaMinimo;
+
+  /// Queda algo que se pueda abonar según el servidor.
+  bool get puedeAbonar => maximoPermitido.centavos > 0;
+
+  /// Monto que propone el diálogo: lo que falta para el mínimo si no se
+  /// alcanzó (nunca por encima del máximo) o el máximo si ya se alcanzó.
+  /// Solo SELECCIONA entre montos del servidor; no calcula nada.
+  Precio get montoSugerido =>
+      !anticipoConfirmado &&
+          faltaParaMinimo.centavos > 0 &&
+          faltaParaMinimo.compareTo(maximoPermitido) < 0
+      ? faltaParaMinimo
+      : maximoPermitido;
+
+  /// `true` si [monto] no completa el mínimo (se registra como abono
+  /// parcial y el pedido sigue tentativo). Solo compara con el servidor.
+  bool esParcial(Precio monto) =>
+      !anticipoConfirmado &&
+      faltaParaMinimo.centavos > 0 &&
+      monto.compareTo(faltaParaMinimo) < 0;
 }
 
 /// `pagoSaldo` de `PATCH /admin/pedidos/:id/estado` con ENTREGADO: el pago

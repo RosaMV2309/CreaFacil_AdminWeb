@@ -4,27 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
+import '../../../catalogo/domain/precio.dart';
 import '../../../pedidos/presentation/widgets/comunes_pedidos.dart';
 import '../../domain/pago.dart';
 import '../pagos_providers.dart';
 
-/// Registrar un pago recibido por la administradora: efectivo o
-/// transferencia ya verificada (nacen CONFIRMADOS) [RF-13].
+/// «Registrar abono» (4.8b; borrador v1.1 §6, RN-06 ajustada) [RF-13]:
+/// efectivo recibido o transferencia ya verificada (nacen CONFIRMADOS).
 ///
-/// El monto es el pendiente EXACTO que da el servidor y no se edita; si el
-/// servidor lo rechaza (400 en `monto`), se muestra su mensaje.
+/// El monto es editable y se prellena con lo que falta para el mínimo (si no
+/// se alcanzó) o con el máximo que admite el servidor. Aquí solo se valida
+/// el formato y se compara con `maximoPermitido`; el servidor manda (400 en
+/// `monto`, 409 si ya no queda nada).
 class DialogoRegistrarPago extends ConsumerStatefulWidget {
-  const DialogoRegistrarPago({
-    required this.pago,
-    required this.metodo,
-    super.key,
-  });
+  const DialogoRegistrarPago({required this.pago, super.key});
 
   final PagoPedido pago;
-  final MetodoPago metodo;
 
-  static const claveTipo = ValueKey('registrar-tipo');
+  static const claveMetodo = ValueKey('registrar-metodo');
   static const claveMonto = ValueKey('registrar-monto');
+  static const claveMinimo = ValueKey('registrar-monto-minimo');
+  static const claveTotal = ValueKey('registrar-monto-total');
+  static const claveParcial = ValueKey('registrar-parcial');
+  static const claveMaximo = ValueKey('registrar-maximo');
   static const claveFecha = ValueKey('registrar-fecha');
   static const claveReferencia = ValueKey('registrar-referencia');
   static const claveComentario = ValueKey('registrar-comentario');
@@ -32,13 +34,17 @@ class DialogoRegistrarPago extends ConsumerStatefulWidget {
   static const claveVolver = ValueKey('registrar-volver');
   static const claveError = ValueKey('registrar-error');
 
+  /// Aviso de abono parcial (no completa el mínimo).
+  static String textoParcial(Precio minimo) =>
+      'Se registrará como abono parcial: el pedido se asegura al completar '
+      '${minimo.formateado}.';
+
   static Future<ResultadoAccion<PagoPedido>?> abrir(
     BuildContext context,
     PagoPedido pago,
-    MetodoPago metodo,
   ) => CfDialog.mostrar<ResultadoAccion<PagoPedido>>(
     context,
-    builder: (_) => DialogoRegistrarPago(pago: pago, metodo: metodo),
+    builder: (_) => DialogoRegistrarPago(pago: pago),
   );
 
   @override
@@ -47,44 +53,46 @@ class DialogoRegistrarPago extends ConsumerStatefulWidget {
 }
 
 class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
-  static const _campos = {
-    'tipo',
-    'monto',
-    'fechaPago',
-    'referencia',
-    'comentario',
-  };
+  static const _campos = {'monto', 'fechaPago', 'referencia', 'comentario'};
 
   final _formulario = GlobalKey<FormState>();
+  final _monto = TextEditingController();
   final _fecha = TextEditingController();
   final _referencia = TextEditingController();
   final _comentario = TextEditingController();
-  late TipoPago _tipo = widget.pago.tiposRegistrables.first;
+  MetodoPago _metodo = MetodoPago.efectivo;
   bool _enviando = false;
   Map<String, String> _errores = const {};
   String? _error;
 
-  bool get _transferencia => widget.metodo == MetodoPago.transferencia;
+  ResumenPagos get _resumen => widget.pago.resumen;
+  bool get _transferencia => _metodo == MetodoPago.transferencia;
 
   @override
   void initState() {
     super.initState();
+    _monto.text = _resumen.montoSugerido.textoApi;
     _fecha.text = Dia.formato(ref.read(relojProvider)());
   }
 
   @override
   void dispose() {
+    _monto.dispose();
     _fecha.dispose();
     _referencia.dispose();
     _comentario.dispose();
     super.dispose();
   }
 
+  void _rellenar(Precio monto) => setState(() {
+    _monto.text = monto.textoApi;
+    _errores = {..._errores}..remove('monto');
+  });
+
   Future<void> _guardar() async {
     if (_enviando || !(_formulario.currentState?.validate() ?? false)) {
       return;
     }
-    final monto = widget.pago.resumen.pendiente(_tipo)!;
     setState(() {
       _enviando = true;
       _errores = const {};
@@ -96,9 +104,8 @@ class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
           .registrar(
             widget.pago.pedidoId,
             DatosPagoAdmin(
-              metodo: widget.metodo,
-              tipo: _tipo,
-              monto: monto,
+              metodo: _metodo,
+              monto: Precio.intentar(_monto.text)!,
               fechaPago: Dia.leer(_fecha.text)!,
               referencia: _transferencia ? _referencia.text : null,
               comentario: _comentario.text,
@@ -129,15 +136,18 @@ class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
     final tokens = CfTokens.of(context);
     final textos = Theme.of(context).textTheme;
     final hoy = ref.read(relojProvider)();
-    final monto = widget.pago.resumen.pendiente(_tipo);
+    final r = _resumen;
+    final escrito = Precio.intentar(_monto.text);
+    final parcial =
+        escrito != null && escrito.centavos > 0 && r.esParcial(escrito);
+    final ofreceMinimo =
+        !r.anticipoConfirmado && r.faltaParaMinimo.centavos > 0;
     final separacion = SizedBox(height: tokens.espacioMd);
     return CfDialog(
-      titulo: _transferencia
-          ? 'Registrar transferencia'
-          : 'Registrar efectivo recibido',
-      subtitulo: _transferencia
-          ? 'Transferencia que ya verificaste en el banco. Queda confirmada.'
-          : 'Dinero en efectivo que ya recibiste. Queda confirmado.',
+      titulo: 'Registrar abono',
+      subtitulo:
+          'Efectivo recibido o transferencia que ya verificaste en el banco. '
+          'Queda confirmado.',
       cerrable: !_enviando,
       acciones: [
         CfButton(
@@ -148,7 +158,7 @@ class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
         ),
         CfButton(
           key: DialogoRegistrarPago.claveGuardar,
-          label: 'Registrar pago',
+          label: 'Registrar abono',
           icon: Icons.check_rounded,
           loading: _enviando,
           onPressed: _guardar,
@@ -163,50 +173,84 @@ class _DialogoRegistrarPagoState extends ConsumerState<DialogoRegistrarPago> {
             if (_error != null) ...[
               CfMessage(
                 key: DialogoRegistrarPago.claveError,
-                title: 'No se pudo registrar el pago',
+                title: 'No se pudo registrar el abono',
                 text: _error!,
                 severity: CfMessageSeverity.error,
               ),
               separacion,
             ],
-            CfSelect<TipoPago>(
-              key: DialogoRegistrarPago.claveTipo,
-              label: 'Qué se paga',
-              valor: _tipo,
-              errorText: _errores['tipo'],
+            CfSelect<MetodoPago>(
+              key: DialogoRegistrarPago.claveMetodo,
+              label: 'Método',
+              valor: _metodo,
               opciones: [
-                for (final t in widget.pago.tiposRegistrables)
-                  CfOpcion(t, t.etiqueta),
+                for (final m in MetodoPago.values) CfOpcion(m, m.etiqueta),
               ],
-              onChanged: _enviando ? null : (t) => setState(() => _tipo = t),
+              onChanged: _enviando ? null : (m) => setState(() => _metodo = m),
             ),
             separacion,
-            Semantics(
-              key: DialogoRegistrarPago.claveMonto,
-              container: true,
-              child: CfCard(
-                variant: CfCardVariant.pastel,
-                padding: EdgeInsets.all(tokens.espacioMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Monto exacto pendiente', style: textos.labelLarge),
-                    Text(monto?.formateado ?? '—', style: textos.headlineSmall),
-                    Text(
-                      'Lo calcula el servidor; no se puede cambiar.',
-                      style: textos.bodySmall,
-                    ),
-                    if (_errores['monto'] != null) ...[
-                      SizedBox(height: tokens.espacioXs),
-                      CfMessage(
-                        text: _errores['monto']!,
-                        severity: CfMessageSeverity.error,
-                      ),
-                    ],
-                  ],
-                ),
+            KeyedSubtree(
+              key: DialogoRegistrarPago.claveMaximo,
+              child: Text(
+                'Máximo que se puede abonar ahora: '
+                '${r.maximoPermitido.formateado}',
+                style: textos.bodySmall,
               ),
             ),
+            SizedBox(height: tokens.espacioXs),
+            CfInputText(
+              key: DialogoRegistrarPago.claveMonto,
+              label: 'Monto del abono',
+              helper: 'Usa el punto decimal (por ejemplo, 10.50).',
+              controller: _monto,
+              enabled: !_enviando,
+              prefixIcon: Icons.attach_money_rounded,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (t) =>
+                  ValidacionesPagos.monto(t, maximo: r.maximoPermitido),
+              errorText: _errores['monto'],
+              onChanged: (_) => setState(() {}),
+            ),
+            SizedBox(height: tokens.espacioXs),
+            Wrap(
+              spacing: tokens.espacioSm,
+              runSpacing: tokens.espacioXs,
+              children: [
+                if (ofreceMinimo)
+                  CfButton(
+                    key: DialogoRegistrarPago.claveMinimo,
+                    label: 'Mínimo',
+                    icon: Icons.flag_outlined,
+                    variant: CfButtonVariant.outlined,
+                    onPressed: _enviando
+                        ? null
+                        : () => _rellenar(
+                            r.faltaParaMinimo.compareTo(r.maximoPermitido) < 0
+                                ? r.faltaParaMinimo
+                                : r.maximoPermitido,
+                          ),
+                  ),
+                CfButton(
+                  key: DialogoRegistrarPago.claveTotal,
+                  label: 'Total',
+                  icon: Icons.done_all_rounded,
+                  variant: CfButtonVariant.outlined,
+                  onPressed: _enviando
+                      ? null
+                      : () => _rellenar(r.maximoPermitido),
+                ),
+              ],
+            ),
+            if (parcial) ...[
+              separacion,
+              CfMessage(
+                key: DialogoRegistrarPago.claveParcial,
+                text: DialogoRegistrarPago.textoParcial(r.minimo),
+                severity: CfMessageSeverity.warning,
+              ),
+            ],
             separacion,
             CampoFecha(
               key: DialogoRegistrarPago.claveFecha,

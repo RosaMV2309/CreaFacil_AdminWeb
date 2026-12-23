@@ -5,6 +5,7 @@ import '../../../../core/design_system/cf_components.dart';
 import '../../../../core/fechas/dia.dart';
 import '../../../../core/network/red.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../catalogo/domain/precio.dart';
 import '../../../pagos/domain/pago.dart';
 import '../../domain/pedido.dart';
 import '../pedidos_providers.dart';
@@ -35,8 +36,15 @@ class DialogoCambioEstado extends ConsumerStatefulWidget {
   static const claveReferencia = ValueKey('estado-pago-referencia');
 
   static const textoPagoFinal =
-      'Si el cliente paga el saldo al recoger, regístralo aquí. El monto lo '
-      'fija el servidor. Si no lo registras, el saldo queda pendiente.';
+      'Si el cliente paga lo que falta al recoger, regístralo aquí. El monto '
+      'lo fija el servidor. Si no lo registras, el saldo queda pendiente (no '
+      'bloquea la entrega).';
+
+  /// «Registrar el último abono ahora por $ X» (X = saldo pendiente del
+  /// servidor).
+  static String tituloPagoFinal(Precio? saldo) => saldo == null
+      ? 'Registrar el último abono ahora'
+      : 'Registrar el último abono ahora por ${saldo.formateado}';
 
   static const textoComentario = 'El cliente verá este comentario.';
   static const textoCancelacion =
@@ -72,12 +80,12 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
 
   bool get _cancela => widget.destino == EstadoPedido.cancelado;
 
-  /// Pago final al entregar: solo si el saldo sigue pendiente según el
+  /// Último abono al entregar: solo si queda saldo pendiente según el
   /// servidor (o si la vista aún no trae los pagos).
   bool get _ofrecePagoFinal {
     final pagos = widget.pedido.pagos;
     return widget.destino == EstadoPedido.entregado &&
-        (pagos == null || pagos.estadoSaldo == EstadoSaldo.pendiente);
+        (pagos == null || pagos.saldoPendiente.centavos > 0);
   }
 
   static const _campos = {
@@ -244,7 +252,9 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
     final tokens = CfTokens.of(context);
     final textos = Theme.of(context).textTheme;
     final hoy = ref.read(relojProvider)();
-    final saldo = widget.pedido.pagos?.pendiente(TipoPago.saldo);
+    final resumen = widget.pedido.pagos;
+    final saldo = resumen?.saldoPendiente;
+    final enRevision = resumen?.totalEnRevision;
     return CfCard(
       key: DialogoCambioEstado.clavePagoFinal,
       variant: CfCardVariant.pastel,
@@ -258,12 +268,15 @@ class _DialogoCambioEstadoState extends ConsumerState<DialogoCambioEstado> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             activeColor: AppColors.primario,
-            title: const Text('Registrar el pago final ahora'),
+            title: Text(DialogoCambioEstado.tituloPagoFinal(saldo)),
             subtitle: Text(
-              saldo == null
-                  ? DialogoCambioEstado.textoPagoFinal
-                  : 'Saldo pendiente: ${saldo.formateado}. '
-                        '${DialogoCambioEstado.textoPagoFinal}',
+              [
+                if (saldo != null) 'Saldo pendiente: ${saldo.formateado}.',
+                if (enRevision != null && enRevision.centavos > 0)
+                  'Hay ${enRevision.formateado} en abonos por revisar (no se '
+                      'incluyen).',
+                DialogoCambioEstado.textoPagoFinal,
+              ].join(' '),
               style: textos.bodySmall,
             ),
             onChanged: _enviando

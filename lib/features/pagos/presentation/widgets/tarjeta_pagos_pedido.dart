@@ -9,6 +9,7 @@ import '../../../agenda/domain/agenda.dart';
 import '../../../agenda/presentation/widgets/aviso_agenda.dart';
 import '../../../catalogo/presentation/widgets/comunes_catalogo.dart';
 import '../../../cotizaciones/presentation/widgets/comunes_cotizaciones.dart';
+import '../../../pedidos/domain/pedido.dart';
 import '../../../pedidos/presentation/widgets/comunes_pedidos.dart';
 import '../../domain/pago.dart';
 import '../pagos_providers.dart';
@@ -18,7 +19,8 @@ import 'dialogo_registrar_pago.dart';
 /// Tarjeta «Pagos» del detalle del pedido (v1.1; RN-02, RF-13): anticipo,
 /// saldo y total pagado (montos del servidor), estados, si ocupa la agenda
 /// (RN-06 propuesta), aviso de anticipo vencido (solo informativo), pagos
-/// registrados y botones para registrar efectivo o transferencia.
+/// registrados y botón «Registrar abono» (4.8b: mínimo, confirmado, en
+/// revisión, saldo pendiente y máximo, todo del servidor).
 class TarjetaPagosPedido extends ConsumerStatefulWidget {
   const TarjetaPagosPedido({required this.pedidoId, super.key});
 
@@ -28,10 +30,12 @@ class TarjetaPagosPedido extends ConsumerStatefulWidget {
   static const claveAnticipo = ValueKey('pagos-anticipo');
   static const claveSaldo = ValueKey('pagos-saldo');
   static const claveTotal = ValueKey('pagos-total');
+  static const claveEnRevision = ValueKey('pagos-en-revision');
+  static const claveMaximo = ValueKey('pagos-maximo');
+  static const claveSinAbono = ValueKey('pagos-sin-abono');
   static const claveOcupaAgenda = ValueKey('pagos-ocupa-agenda');
   static const claveVencido = ValueKey('pagos-anticipo-vencido');
-  static const claveEfectivo = ValueKey('pagos-registrar-efectivo');
-  static const claveTransferencia = ValueKey('pagos-registrar-transferencia');
+  static const claveRegistrar = ValueKey('pagos-registrar-abono');
   static const claveAviso = ValueKey('pagos-aviso');
   static const claveAvisoAgenda = ValueKey('pagos-aviso-agenda');
   static const claveLista = ValueKey('pagos-lista');
@@ -52,12 +56,12 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
   /// Cruces de agenda al registrar un anticipo (RN-04: solo aviso).
   AvisoAgenda? _avisoAgenda;
 
-  Future<void> _registrar(PagoPedido pago, MetodoPago metodo) async {
+  Future<void> _registrar(PagoPedido pago) async {
     setState(() {
       _aviso = null;
       _avisoAgenda = null;
     });
-    final r = await DialogoRegistrarPago.abrir(context, pago, metodo);
+    final r = await DialogoRegistrarPago.abrir(context, pago);
     if (r == null || !mounted) {
       return;
     }
@@ -68,11 +72,11 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
     };
     setState(
       () => _aviso = switch (r) {
-        AccionRealizada() => AvisoCatalogo(
-          metodo == MetodoPago.efectivo
-              ? 'Se registró el efectivo recibido.'
-              : 'Se registró la transferencia.',
-          titulo: 'Pago registrado',
+        AccionRealizada(:final valor) => AvisoCatalogo(
+          'Se registró el abono. Total confirmado: '
+          '${valor.resumen.totalPagado.formateado}; saldo pendiente: '
+          '${valor.resumen.saldoPendiente.formateado}.',
+          titulo: 'Abono registrado',
         ),
         AccionRechazada(:final mensaje) => AvisoCatalogo(
           '$mensaje Se actualizaron los datos.',
@@ -144,7 +148,6 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
             ),
           ),
         );
-    final registrables = p.tiposRegistrables;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -169,24 +172,44 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
           children: [
             cifra(
               TarjetaPagosPedido.claveAnticipo,
-              'Anticipo (${r.porcentajeAnticipo} %)',
-              r.anticipo.formateado,
+              'Mínimo para asegurar (${r.porcentajeAnticipo} %)',
+              r.minimo.formateado,
               etiquetaEstadoAnticipo(r.estadoAnticipo),
             ),
             cifra(
+              TarjetaPagosPedido.claveTotal,
+              'Total confirmado',
+              r.totalPagado.formateado,
+              null,
+            ),
+            cifra(
+              TarjetaPagosPedido.claveEnRevision,
+              'En revisión',
+              r.totalEnRevision.formateado,
+              null,
+            ),
+            cifra(
               TarjetaPagosPedido.claveSaldo,
-              'Saldo',
-              r.saldo.formateado,
+              'Saldo pendiente',
+              r.saldoPendiente.formateado,
               etiquetaEstadoSaldo(r.estadoSaldo),
             ),
             cifra(
-              TarjetaPagosPedido.claveTotal,
-              'Total pagado',
-              r.totalPagado.formateado,
+              TarjetaPagosPedido.claveMaximo,
+              'Máximo que se puede abonar ahora',
+              r.maximoPermitido.formateado,
               null,
             ),
           ],
         ),
+        if (!r.anticipoConfirmado && r.faltaParaMinimo.centavos > 0) ...[
+          SizedBox(height: tokens.espacioSm),
+          Text(
+            'Falta confirmar ${r.faltaParaMinimo.formateado} para asegurar el '
+            'pedido.',
+            style: textos.bodySmall,
+          ),
+        ],
         SizedBox(height: tokens.espacioMd),
         Align(
           alignment: Alignment.centerLeft,
@@ -214,7 +237,7 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
         ],
         SizedBox(height: tokens.espacioLg),
         Text(
-          'Pagos registrados',
+          'Abonos registrados',
           style: textos.labelLarge?.copyWith(color: AppColors.complementario),
         ),
         SizedBox(height: tokens.espacioXs),
@@ -226,33 +249,29 @@ class _TarjetaPagosPedidoState extends ConsumerState<TarjetaPagosPedido> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [for (final pago in p.pagos) _FilaPago(pago: pago)],
           ),
-        if (registrables.isNotEmpty) ...[
-          SizedBox(height: tokens.espacioMd),
-          Wrap(
-            spacing: tokens.espacioSm,
-            runSpacing: tokens.espacioSm,
-            children: [
-              CfButton(
-                key: TarjetaPagosPedido.claveEfectivo,
-                label: 'Registrar efectivo',
-                icon: Icons.payments_outlined,
-                variant: CfButtonVariant.outlined,
-                onPressed: actualizando
-                    ? null
-                    : () => _registrar(p, MetodoPago.efectivo),
-              ),
-              CfButton(
-                key: TarjetaPagosPedido.claveTransferencia,
-                label: 'Registrar transferencia',
-                icon: Icons.account_balance_outlined,
-                variant: CfButtonVariant.outlined,
-                onPressed: actualizando
-                    ? null
-                    : () => _registrar(p, MetodoPago.transferencia),
-              ),
-            ],
+        SizedBox(height: tokens.espacioMd),
+        if (p.puedeRegistrar)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CfButton(
+              key: TarjetaPagosPedido.claveRegistrar,
+              label: 'Registrar abono',
+              icon: Icons.payments_outlined,
+              variant: CfButtonVariant.outlined,
+              onPressed: actualizando ? null : () => _registrar(p),
+            ),
+          )
+        else if (p.estadoPedido != EstadoPedido.cancelado)
+          KeyedSubtree(
+            key: TarjetaPagosPedido.claveSinAbono,
+            child: Text(
+              r.saldoPendiente.centavos == 0
+                  ? 'El pedido está pagado por completo.'
+                  : 'Los abonos en revisión ya cubren lo que falta: revísalos '
+                        'en «Pagos › Por revisar».',
+              style: textos.bodySmall,
+            ),
           ),
-        ],
       ],
     );
   }
@@ -283,7 +302,8 @@ class _FilaPago extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '${descripcionPago(p)} · ${p.monto.formateado}',
+                '${descripcionPago(p)} · ${p.monto.formateado}'
+                '${p.porRevisar ? ' (declarado)' : ''}',
                 style: textos.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               etiquetaEstadoPago(p.estado),

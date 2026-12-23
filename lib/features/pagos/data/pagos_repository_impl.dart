@@ -11,17 +11,44 @@ import '../domain/pago.dart';
 
 /// Conversión del JSON de los pagos (PR #20 del backend).
 abstract final class PagosModelos {
+  /// Resumen de pagos. Los campos de los abonos (4.8a) se leen si vienen; con
+  /// un servidor anterior se toman de los antiguos (anticipo y saldo
+  /// pendientes tal como los dio el servidor).
   static ResumenPagos resumen(Object? json) {
     final m = LectorJson.mapa(json);
+    final anticipo = Precio.desdeApi(m['anticipo']);
+    final saldo = Precio.desdeApi(m['saldo']);
+    final estadoAnticipo = EstadoAnticipo.desdeApi(m['estadoAnticipo']);
+    final estadoSaldo = EstadoSaldo.desdeApi(m['estadoSaldo']);
+    final anticipoConfirmado = _booleano(m, 'anticipoConfirmado');
+    final saldoPagado = _booleano(m, 'saldoPagado');
+    const cero = Precio.centavos(0);
+    Precio opcional(String clave, Precio anterior) =>
+        m[clave] == null ? anterior : Precio.desdeApi(m[clave]);
+    // Compatibilidad: lo pendiente era el anticipo o, tras él, el saldo.
+    final pendienteAnterior = estadoAnticipo == EstadoAnticipo.pendiente
+        ? anticipo
+        : (estadoSaldo == EstadoSaldo.pendiente ? saldo : cero);
     return ResumenPagos(
       porcentajeAnticipo: LectorJson.entero(m, 'porcentajeAnticipo'),
-      anticipo: Precio.desdeApi(m['anticipo']),
-      saldo: Precio.desdeApi(m['saldo']),
-      estadoAnticipo: EstadoAnticipo.desdeApi(m['estadoAnticipo']),
-      estadoSaldo: EstadoSaldo.desdeApi(m['estadoSaldo']),
-      anticipoConfirmado: _booleano(m, 'anticipoConfirmado'),
-      saldoPagado: _booleano(m, 'saldoPagado'),
+      anticipo: anticipo,
+      saldo: saldo,
+      estadoAnticipo: estadoAnticipo,
+      estadoSaldo: estadoSaldo,
+      anticipoConfirmado: anticipoConfirmado,
+      saldoPagado: saldoPagado,
       totalPagado: Precio.desdeApi(m['totalPagado']),
+      minimo: opcional('minimo', anticipo),
+      totalEnRevision: opcional('totalEnRevision', cero),
+      saldoPendiente: opcional(
+        'saldoPendiente',
+        saldoPagado ? cero : (anticipoConfirmado ? saldo : pendienteAnterior),
+      ),
+      maximoPermitido: opcional('maximoPermitido', pendienteAnterior),
+      faltaParaMinimo: opcional(
+        'faltaParaMinimo',
+        anticipoConfirmado ? cero : anticipo,
+      ),
     );
   }
 

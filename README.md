@@ -407,22 +407,41 @@ el anticipo, el saldo, el total pagado y los estados los da el servidor; aquí s
   solo los ve el cliente con un pago pendiente. Nunca se publican.». Antes de guardar se pide confirmación indicando que
   el porcentaje nuevo **no cambia los pedidos ya creados** (RN-02). Los 400 se muestran en su campo.
 
+### Abonos (4.8b · borrador v1.1 §6, RN-06 ajustada) — depende del **Backend PR #24** (ya integrado)
+
+El cliente puede pagar en **varios abonos**; el «anticipo» es ahora el **mínimo para asegurar** el pedido. El panel lee
+los campos del resumen `minimo`, `totalEnRevision`, `saldoPendiente`, `maximoPermitido` y `faltaParaMinimo` (si un servidor
+anterior no los envía, se toman del anticipo y el saldo). Los pagos nuevos son de tipo `ABONO` (los `ANTICIPO` y `SALDO`
+anteriores se siguen mostrando y cuentan como abonos). **El panel no calcula montos**: solo elige entre los del servidor
+y compara el monto escrito con `maximoPermitido`.
+
 ### Detalle del pedido (`/pedidos/:id`): tarjeta «Pagos»
 
-`GET /admin/pedidos/:id/pago`: anticipo (con su porcentaje), saldo y total pagado con su estado (CfTag), «Ocupa agenda»
-sí/no (RN-06 propuesta: con el anticipo confirmado), fecha de vencimiento del plazo y aviso **solo informativo** si
-`anticipoVencido`, lista de pagos (quién registró y revisó, referencia, motivo de rechazo y nota interna) y los botones
-«Registrar efectivo» y «Registrar transferencia» (`POST /admin/pedidos/:id/pagos/efectivo|transferencia`). El monto es el
-**pendiente exacto** que da el servidor y no se edita; se piden la fecha (no futura ni de hace más de un año), la
-referencia (transferencia) y un comentario interno opcional. Un 400 en `monto` se muestra en el diálogo; un 409 lo cierra
-y recarga.
+`GET /admin/pedidos/:id/pago`: **mínimo para asegurar** (con su porcentaje y estado), **total confirmado**, **en
+revisión**, **saldo pendiente** (con su estado) y **máximo que se puede abonar ahora**; «Falta confirmar $ X para asegurar
+el pedido» mientras no se alcance; «Ocupa agenda» sí/no (RN-06 ajustada: los abonos confirmados alcanzan el mínimo);
+fecha de vencimiento del plazo y aviso **solo informativo** si `anticipoVencido`; lista de abonos con monto (declarado si
+está por revisar), método, estado, quién lo registró y revisó, referencia, motivo de rechazo y nota interna.
 
-### Entregar con el pago final
+Un solo botón **«Registrar abono»** (`POST /admin/pedidos/:id/pagos/efectivo|transferencia` con `{ monto, fechaPago,
+referencia?, comentario? }`, sin `tipo`). Diálogo: método, **monto editable** prellenado con lo que falta para el mínimo
+(si no se alcanzó) o con el máximo (si ya se alcanzó), botones rápidos «Mínimo» y «Total», validación local (> 0, punto
+decimal, 2 decimales y ≤ máximo; el servidor manda), fecha (no futura ni de hace más de un año), referencia si es
+transferencia y comentario interno. Si el monto no completa el mínimo: «Se registrará como abono parcial: el pedido se
+asegura al completar $ X». Un 400 en `monto` se muestra en su campo; un 409 («ya está pagado» o «los abonos en revisión ya
+cubren todo») cierra el diálogo, muestra el mensaje y recarga; si la respuesta trae `avisoAgenda` (el abono completa el
+mínimo y hay cruces), se muestra (RN-04, no bloquea). Sin nada por abonar, el botón no aparece y se indica por qué.
 
-En el diálogo de «Marcar entregado», si el saldo sigue pendiente, la sección opcional «Registrar el pago final ahora»
-(método, fecha y referencia si es transferencia) envía `pagoSaldo` en `PATCH /admin/pedidos/:id/estado`. Los
-`avisoPagos` de la respuesta (anticipo sin confirmar, saldo pendiente) se muestran como `CfMessage` informativo: **no
-bloquean** la entrega (como RN-04).
+En **Por revisar**, la columna es «Monto declarado», el filtro de tipo incluye «Abono» y el diálogo de revisión muestra
+el resumen del pedido (precio, mínimo, confirmado, en revisión, saldo pendiente y si ocupa agenda) para decidir.
+
+### Entregar con el último abono
+
+En el diálogo de «Marcar entregado», si queda saldo pendiente, la sección opcional «Registrar el último abono ahora por
+$ X» (X = saldo pendiente del servidor; se indica si hay abonos por revisar, que no se incluyen) pide método, fecha y
+referencia si es transferencia y envía `pagoSaldo` en `PATCH /admin/pedidos/:id/estado`: el servidor crea el último abono
+por todo lo que falta. Los `avisoPagos` de la respuesta (mínimo no alcanzado, saldo pendiente, abonos en revisión) se
+muestran como `CfMessage` informativo: **no bloquean** la entrega (como RN-04).
 
 Las pruebas usan solo datos ficticios (cuenta `0000000000`, cédula `1700000001`, titular «[newman] …»).
 ## Agenda (Fase 5 · 5.2 - RF-15, RF-17, RF-18, RF-19, RN-03, RN-04, RNF-05)
